@@ -1276,6 +1276,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@patternfly/react-styles@npm:^6.5.0":
+  version: 6.5.0
+  resolution: "@patternfly/react-styles@npm:6.5.0"
+  checksum: 10/ce9c9ee8997f9c22b2cdf58ef91d83ccc837e901c681faff390d5ee804f92374422eb2d60d326480418fc53ec4463ae3a0be4476b886ba32094bcb16b7868a41
+  languageName: node
+  linkType: hard
+
 "@patternfly/react-table@npm:^6.4.0":
   version: 6.4.0
   resolution: "@patternfly/react-table@npm:6.4.0"
@@ -4840,7 +4847,7 @@ __metadata:
     "@patternfly/react-code-editor": "npm:^6.4.0"
     "@patternfly/react-core": "npm:^6.4.0"
     "@patternfly/react-icons": "npm:^6.4.0"
-    "@patternfly/react-styles": "npm:^6.4.0"
+    "@patternfly/react-styles": "npm:^6.5.0"
     "@patternfly/react-table": "npm:^6.4.0"
     "@patternfly/react-tokens": "npm:^6.4.0"
     "@swc/core": "npm:^1.15.32"
