@@ -1154,14 +1154,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@patternfly/react-charts@npm:^8.4.0":
-  version: 8.4.0
-  resolution: "@patternfly/react-charts@npm:8.4.0"
+"@patternfly/react-charts@npm:^8.5.0":
+  version: 8.5.0
+  resolution: "@patternfly/react-charts@npm:8.5.0"
   dependencies:
-    "@patternfly/react-styles": "npm:^6.4.0"
-    "@patternfly/react-tokens": "npm:^6.4.0"
+    "@patternfly/react-styles": "npm:^6.5.0"
+    "@patternfly/react-tokens": "npm:^6.5.0"
     hoist-non-react-statics: "npm:^3.3.2"
-    lodash: "npm:^4.17.21"
+    lodash: "npm:^4.17.23"
     tslib: "npm:^2.8.1"
   peerDependencies:
     echarts: ^5.6.0 || ^6.0.0
@@ -1221,7 +1221,7 @@ __metadata:
       optional: true
     victory-zoom-container:
       optional: true
-  checksum: 10/65e0408199793a67619d09992006ba4565adeeaab74ca9ad3837d0a897ee1b0919ca08331a475f21fd3b11ee0dc50c5d85ed76963502ab78f37a3e41867be442
+  checksum: 10/7f65757e86d478d7d1d8679b3cfc4eda052716e5f025fe9b9708676c40b1a78a59fa98aab33b083ac432a6a059ab2c43fc26f2c32e4fab6ad5cfabb5887b9c02
   languageName: node
   linkType: hard
 
@@ -1276,6 +1276,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@patternfly/react-styles@npm:^6.5.0":
+  version: 6.5.0
+  resolution: "@patternfly/react-styles@npm:6.5.0"
+  checksum: 10/ce9c9ee8997f9c22b2cdf58ef91d83ccc837e901c681faff390d5ee804f92374422eb2d60d326480418fc53ec4463ae3a0be4476b886ba32094bcb16b7868a41
+  languageName: node
+  linkType: hard
+
 "@patternfly/react-table@npm:^6.4.0":
   version: 6.4.0
   resolution: "@patternfly/react-table@npm:6.4.0"
@@ -1297,6 +1304,13 @@ __metadata:
   version: 6.4.0
   resolution: "@patternfly/react-tokens@npm:6.4.0"
   checksum: 10/86a4407dde1316d76b18f5b3dec42981b174e7ef0bcf77ccfebea4cfd56ad4a36851022dfd8f26984de27602592d969cf586c6927d4a7f734c5306e165f13be5
+  languageName: node
+  linkType: hard
+
+"@patternfly/react-tokens@npm:^6.5.0":
+  version: 6.5.0
+  resolution: "@patternfly/react-tokens@npm:6.5.0"
+  checksum: 10/6fa1da18955080ce00613cd35ac4f12e6a4295c06c25be38839d0a9e315415ab5cf8fcdcbdb00a827b67459c2342571ae1d6016c275670591240768a3986a848
   languageName: node
   linkType: hard
 
@@ -4836,7 +4850,7 @@ __metadata:
   resolution: "hawtio-sample-plugin@workspace:."
   dependencies:
     "@hawtio/react": "npm:^2.2.2"
-    "@patternfly/react-charts": "npm:^8.4.0"
+    "@patternfly/react-charts": "npm:^8.5.0"
     "@patternfly/react-code-editor": "npm:^6.4.0"
     "@patternfly/react-core": "npm:^6.4.0"
     "@patternfly/react-icons": "npm:^6.4.0"
@@ -6034,7 +6048,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lodash@npm:^4.17.15, lodash@npm:^4.17.19, lodash@npm:^4.17.20, lodash@npm:^4.17.21":
+"lodash@npm:^4.17.15, lodash@npm:^4.17.19, lodash@npm:^4.17.20, lodash@npm:^4.17.21, lodash@npm:^4.17.23":
   version: 4.18.1
   resolution: "lodash@npm:4.18.1"
   checksum: 10/306fea53dfd39dad1f03d45ba654a2405aebd35797b673077f401edb7df2543623dc44b9effbb98f69b32152295fff725a4cec99c684098947430600c6af0c3f
