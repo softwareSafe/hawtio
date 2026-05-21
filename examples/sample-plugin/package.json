@@ -17,13 +17,13 @@
     "@patternfly/react-table": "^6.4.0",
     "@patternfly/react-tokens": "^6.4.0",
     "monaco-editor": "~0.52.2",
-    "react": "^18.3.1",
+    "react": "^19.2.6",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.30.3"
   },
   "devDependencies": {
     "@swc/core": "^1.15.32",
-    "@types/react": "^18.3.23",
+    "@types/react": "^19.2.15",
     "@types/react-dom": "^18.3.7",
     "@types/react-router-dom": "^5.3.3",
     "copy-webpack-plugin": "^14.0.0",
