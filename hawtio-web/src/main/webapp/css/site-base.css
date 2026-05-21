@@ -417,8 +417,7 @@ li.attr-column {
 }
 
 .gridster ul#widgets .gs_w {
-  padding: 0px;
-  overflow: hidden;
+  padding: 0;
   position: relative;
 }
 
@@ -467,6 +466,7 @@ li.attr-column {
   bottom: 0;
   left: 0;
   right: 0;
+  overflow-y: auto;
 }
 
 .height-controls > a {
@@ -577,6 +577,15 @@ table .ep.editing {
 
 .ngGrid {
   background: inherit;
+}
+
+div.ngGrid span.a[ng-click] {
+  color: #0088cc;
+  cursor: pointer;
+}
+div.ngGrid span.a[ng-click]:hover {
+  color: #005580;
+  text-decoration: underline;
 }
 
 .ngViewport {
@@ -703,11 +712,6 @@ table.table thead .sorting_desc:after {
   background: url('../img/datatable/sort_desc.png') no-repeat top center;
 }
 
-.simple-table-checkbox, .simple-table-checkbox > input {
-  width: 16px;
-  max-width: 16px;
-}
-
 .dataTables_filter label {
   margin-bottom: 0px;
 }
@@ -763,15 +767,22 @@ ng-include > .nav.nav-tabs {
   margin-right: 0px;
 }
 
+.nav-tabs > li > span.a {
+  line-height: 24px;
+  padding-right: 12px;
+  padding-left: 12px;
+}
+
 div#main div ul.nav li a,
 div#main div ul.nav li span {
   padding-bottom: 2px;
   padding-top: 2px;
 }
 
-div#main div ul.nav li a:hover {
+div#main div ul.nav li a:hover, div#main div ul.nav li span.a:hover {
   padding-bottom: 2px;
   padding-top: 2px;
+  cursor: pointer;
 }
 
 #main div div div section .tabbable .nav.nav-tabs {
@@ -881,6 +892,7 @@ table.dataTable tbody tr td {
 }
 
 .wiki-fixed {
+  visibility: hidden; /* it'll be made visible by wikiFixed directive */
   margin-top: 45px;
 }
 
@@ -901,6 +913,10 @@ table.dataTable tbody tr td {
 .help-sidebar li:first-child {
   margin-top: 0px !important;
   padding-top: 20px;
+}
+
+.help-display p {
+  text-align: justify;
 }
 
 .help-display h5 {
@@ -1386,7 +1402,7 @@ h4 > .contained {
 }
 
 .c-wide {
-  max-width: 15em;
+  max-width: 20em;
 }
 
 .c-wide2 {
@@ -1520,7 +1536,7 @@ h4 > .contained {
   padding: 5px 7px;
 }
 
-.selection-controls {
+.selection-controls, .profile-selection-controls {
   display: inline-block;
 }
 
@@ -1549,6 +1565,11 @@ h4 > .contained {
 .page-padded .section-header .selection-controls {
   position: relative;
   top: 1px;
+}
+
+.page-padded .section-header .profile-selection-controls {
+  position: relative;
+  top: 5px;
 }
 
 .section-controls > a,
@@ -1656,6 +1677,11 @@ td.adding {
   top: 0px;
   min-height: 30px;
   width: 160px;
+}
+
+.child-container {
+  margin-left: 2em;
+  transition: none;
 }
 
 .login-wrapper {
@@ -1874,6 +1900,9 @@ div#main div ul.nav li a.nav-primary[disabled] {
 div#main div ul.nav li a.nav-primary:active,
 div#main div ul.nav li a.nav-primary.active {
   background-color: #003399 \9;
+}
+div#main div ul.nav li a.nav-primary-disabled {
+  cursor: default;
 }
 
 .nav.nav-tabs li a[disabled] {
@@ -2123,6 +2152,7 @@ dd.file-list {
 
 .active-profile-list .expandable {
   padding: 0;
+  cursor: pointer;
 }
 
 .active-profile-titles.section-header {
@@ -2155,7 +2185,7 @@ dd.file-list {
   background: inherit;
 }
 
-.active-profile-list .expandable .expandable-body ul li .child-container {
+.active-profile-list .expandable .expandable-body ul li {
   margin-left: 0;
 }
 
@@ -2561,7 +2591,9 @@ ol.zebra-list > li:before {
 .container-profile-settings span.folder-title {
   font-weight: bold;
 }
-
+li.profile-selector-folder span.folder-title:hover, li.profile div.profile-selector-name>span>span:hover {
+  color: #005580;
+}
 .widget-body div div .wiki-fixed {
   margin: 3px;
 }
@@ -2750,6 +2782,7 @@ ol.zebra-list > li:before {
   bottom: 0;
   left: 0;
   right: 0;
+  top: 0;
 }
 
 .ex-node-container {
@@ -2795,7 +2828,7 @@ ol.zebra-list > li:before {
 }
 
 .fabric-page-header > * {
-  line-height: 32px;
+  line-height: 38px;
 }
 
 .profile-selector-name a:hover {
@@ -3078,6 +3111,15 @@ fs-donut svg g text.units {
   width: 500px;
 }
 
+.wiki-icon-view {
+  min-height: 200px;
+}
+
+.wiki-icon-view .column-box {
+  min-height: 0;
+  margin-bottom: 25px;
+}
+
 .column-box-half-screen {
   width: 50%;
   min-width: auto;
@@ -3232,7 +3274,7 @@ fs-donut svg g text.units {
   width: 300px;
   height: 300px;
   overflow-y: auto;
-  overflow-x: hidden;
+  overflow-x: auto;
 }
 
 .health-details-wrap a {
@@ -3566,6 +3608,25 @@ th > .indicator:before {
   margin-left: 12px;
 }
 
+.simple-table-checkbox, 
+.simple-table-checkbox > input {
+  vertical-align: middle;
+  margin: 0;
+  width: 16px;
+  line-height: 16px;
+  max-width: 16px;
+}
+
+
+.table td,
+.table th {
+  vertical-align: middle;
+}
+
+.ngCellText .icon-replication-controller {
+  width: 32px;
+}
+
 .repository-browser-toolbar > .btn {
   margin-bottom: 10px;
 }
@@ -3659,6 +3720,10 @@ th > .indicator:before {
   margin-top: 0;
 }
 
+.dropdown.perspective-selector .dropdown-menu > div > ul > li.clear-recent > a {
+  padding: 3px 5px;
+}
+
 .dropdown-menu > li:hover > a {
   text-shadow:0px 0px 1px white;
 }
@@ -3710,9 +3775,18 @@ span.hawtio-dropdown .dropdown-menu {
   display: block;
 }
 
+.hawtio-dropdown > ul {
+  max-height: 600px;
+  overflow-y: auto;
+}
+
 .hawtio-dropdown > ul > li {
   padding: 3px;
   padding-left: 5px;
+}
+
+.hawtio-dropdown > ul > li.heading {
+  padding: 0;
 }
 
 .hawtio-dropdown > ul > li > .menu-item {
@@ -3756,8 +3830,12 @@ span.hawtio-dropdown .dropdown-menu {
 }
 
 .modal {
+  z-index: 5000;
   width: 660px;
   margin: -250px 0 0 -320px;
+}
+.modal-backdrop {
+  z-index: 4090;
 }
 
 .scrollable-section {
@@ -4155,7 +4233,9 @@ img.nodeIcon:hover {
 }
 
 .service-list i:before,
-.service-list img {
+.service-list img,
+.dashboard-service-list i:before,
+.dashboard-service-list img{
   height: 16px;
   width: auto;
   font-size: 16px;
@@ -4183,6 +4263,9 @@ img.nodeIcon:hover {
   cursor: pointer;
 }
 
+ul.dynatree-container span.cant-invoke a {
+  color: red;
+}
 .operation-row.cant-invoke {
   cursor: not-allowed;
 }
@@ -4252,6 +4335,7 @@ ul.dynatree-container {
 
 .pane.left {
   left: 0;
+  z-index: 39;
 }
 
 .pane.left .pane-viewport {
@@ -4352,6 +4436,7 @@ ul.dynatree-container {
 .attributes-wrapper {
   width: 100%;
   overflow: auto;
+  clear: both
 }
 
 .separator {
@@ -4404,3 +4489,36 @@ ul.dynatree-container {
 .pod-label {
   margin-right: 1em;
 }
+
+td > ul {
+  margin-bottom: 0px;
+}
+
+td > .zebra-list > li {
+  padding: 2px;
+}
+
+ul.nav select {
+  margin-bottom: 0px;
+  height: 25px;
+}
+
+/* ENTESB-2249: fixing bootstrap forms with tooltips */
+.form-horizontal input + div + .help-block,
+.form-horizontal select + div + .help-block,
+.form-horizontal textarea + div + .help-block {
+  margin-top: 10px;
+}
+
+.forceBreakLongLines {
+	word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+.hardWidthLimitM {
+	width: 570px;
+}
+
+
+input[type=text]::-ms-clear {  display: none; width : 0; height: 0; }
+input[type=text]::-ms-reveal {  display: none; width : 0; height: 0; }

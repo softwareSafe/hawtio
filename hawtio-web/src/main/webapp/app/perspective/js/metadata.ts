@@ -6,7 +6,7 @@
 /// <reference path="../../site/js/siteHelpers.ts"/>
 module Perspective {
 
-  export var containerPerspectiveEnabled = true;
+  export var containerPerspectiveEnabled: boolean = true;
 
   /**
    * Configuration for the perspective plugin that defines what tabs are in which perspectives
@@ -15,35 +15,6 @@ module Perspective {
    * @type {any}
    */
   export var metadata = {
-    kubernetes: {
-      icon: {
-        title: "Kubernetes",
-        type: "img",
-        src: "img/icons/kubernetes.svg"
-      },
-      label: "Kubernetes",
-      isValid: (workspace) => !Fabric.isFMCContainer(workspace) && Kubernetes.isKubernetes(workspace),
-      lastPage: "#/kubernetes/pods",
-      topLevelTabs: {
-        includes: [
-          {
-            id: "kubernetes"
-          },
-          {
-            href: "#/wiki"
-          },
-          {
-            href: "#/docker"
-          },
-          {
-            href: "#/dashboard"
-          },
-          {
-            href: "#/health"
-          }
-        ]
-      }
-    },
     fabric: {
       icon: {
         title: "Fabric8",
@@ -127,22 +98,25 @@ module Perspective {
             id: "insight-camel"
           },
           {
+            id: "insight-logs"
+          },
+          {
             id: "dashboard",
-            // we only want to exclude dashboard if we are running in fabric (as they are in another perspective)
+            // we only want to include dashboard in 'fabric' perspective if we are running in fabric
+            // we will see dashboard in 'container' perspective otherwise
             // (must use "id" attribute for the plugin, an not href, when using onCondition)
             onCondition: (workspace) => Fabric.isFMCContainer(workspace)
           },
           {
             id: "health",
-            // we only want to exclude health if we are running in fabric (as they are in another perspective)
+            // we only want to include health in 'fabric' perspective if we are running in fabric
+            // we will see health in 'container' perspective otherwise
             // (must use "id" attribute for the plugin, an not href, when using onCondition)
             onCondition: (workspace) => Fabric.isFMCContainer(workspace)
           },
           {
-            id: "wiki",
-            // we only want to exclude wiki if we are running in fabric (as they are in another perspective)
-            // (must use "id" attribute for the plugin, an not href, when using onCondition)
-            onCondition: (workspace) => Fabric.isFMCContainer(workspace)
+            // hide wiki in 'container' perspective as it depends on fabric
+            id: "wiki"
           }
         ]
       }

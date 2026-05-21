@@ -39,26 +39,28 @@
         </div>
         <div class="active-profile-count"
              title="Current number of instances of this profile. Click to create more containers">
-          <a href="" ng-click="createRequiredContainers(profile)">
-            <span class="badge {{profile.requireStyle}}">
-              {{profile.count}}
-            </span>
-            <i class="icon-plus clickable" title="Create more containers of this profile"></i>
+          <span class="badge {{profile.requireStyle}}" >
+            {{profile.count}}
+          </span>
+          <a href="" ng-click="createRequiredContainers(profile)" hawtio-show object-name="{{managerMBean}}" method-name="createContainers" mode="remove">
+            <i class="icon-plus clickable" title="Create more containers of this profile" ></i>
           </a>
         </div>
 
         <div class="active-profile-requirements">
-          <a ng-click="editRequirements.dialogOpen(profile)">
           <span ng-show="profile.requirements.minimumInstances" class="badge"
                 title="The minimum number of required instances of this profile. If you use OpenShift or run an Auto Scaler then this many instances will be created automatically.">
             {{profile.requirements.minimumInstances}}
           </span>
+          <a ng-click="editRequirements.dialogOpen(profile)" ng-show="profile.requirements.minimumInstances"
+             hawtio-show object-name="{{managerMBean}}" method-name="requirementsJson" mode="remove">
+            <i class="icon-plus clickable" title="Edit requirements"></i>
           </a>
         </div>
 
       </div>
       <div class="expandable-body">
-        <div ng-repeat="container in containersForProfile(profile.id)"
+        <div ng-repeat="container in containersForProfileAndVersion(profile.id, profile.versionId)"
               ng-show="containerMatchesFilter(container)"
               ng-include="'app/fabric/html/containerItem.html'"> 
         </div>
@@ -73,7 +75,7 @@
         </h4>
       </div>
       <div class="modal-body">
-        <div fabric-profile-selector="editRequirements.selectedProfiles"
+        <div fabric-profile-selector="editRequirements.selectedProfiles" no-links="true"
              version-id="editRequirements.versionId"
              excluded-profiles="editRequirements.excludeProfiles"></div>
       </div>
@@ -98,7 +100,7 @@
         </h4>
       </div>
       <div class="modal-body">
-        <div fabric-profile-selector="editRequirements.selectedDependentProfiles"
+        <div fabric-profile-selector="editRequirements.selectedDependentProfiles" no-links="true"
              version-id="editRequirements.versionId"
              excluded-profiles="editRequirements.excludeDependentProfiles"></div>
       </div>

@@ -6,8 +6,12 @@ import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLConnection;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.Callable;
@@ -41,6 +45,8 @@ import org.eclipse.jgit.util.Base64;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import static io.hawt.git.GitHelper.doUploadFiles;
+
 /**
  * A git bean to create a local git repo for configuration data which if configured will push/pull
  * from some central repo
@@ -73,7 +79,7 @@ public class GitFacade extends GitFacadeSupport {
     private String initialImportURLs;
     private String defaultGitAttributes = "*.gif binary\n" +
             "*.jpg binary\n" +
-            "*.jepg binary\n" +
+            "*.jpeg binary\n" +
             "*.pdf binary\n" +
             "*.png binary\n";
 
@@ -590,6 +596,48 @@ public class GitFacade extends GitFacadeSupport {
         return doDiff(git, objectId, baseObjectId, path);
     }
 
+    /**
+     * Uploads the given local file name to the given branch and path; unzipping any zips if the flag is true
+     */
+    @Override
+    public void uploadFile(String branch, String path, boolean unzip, String sourceFileName, String destName) throws IOException, GitAPIException {
+        Map<String, File> uploadedFiles = new HashMap<>();
+        File sourceFile = new File(sourceFileName);
+        if (!sourceFile.exists()) {
+            throw new IllegalArgumentException("Source file does not exist: " + sourceFile);
+        }
+        uploadedFiles.put(destName, sourceFile);
+        uploadFiles(branch, path, unzip, uploadedFiles);
+    }
+
+    /**
+     * Uploads a list of files to the given branch and path
+     */
+    public void uploadFiles(String branch, String path, final boolean unzip, final Map<String, File> uploadFiles) throws IOException, GitAPIException {
+        LOG.info("uploadFiles: branch: " + branch + " path: " + path + " unzip: " + unzip + " uploadFiles: " + uploadFiles);
+
+        WriteCallback<Object> callback = new WriteCallback<Object>() {
+            @Override
+            public Object apply(WriteContext context) throws IOException, GitAPIException {
+                File folder = context.getFile();
+                // lets copy the files into the folder so we can add them to git
+                List<File> copiedFiles = new ArrayList<>();
+                Set<Map.Entry<String, File>> entries = uploadFiles.entrySet();
+                for (Map.Entry<String, File> entry : entries) {
+                    String name = entry.getKey();
+                    File uploadFile = entry.getValue();
+                    File copiedFile = new File(folder, name);
+                    Files.copy(uploadFile, copiedFile);
+                    copiedFiles.add(copiedFile);
+                }
+                doUploadFiles(context, folder, unzip, copiedFiles);
+                return null;
+            }
+        };
+        writeFile(branch, path, callback);
+    }
+
+
     public File getRootGitDirectory() {
         if (configDirectory == null) {
             try {
@@ -694,7 +742,6 @@ public class GitFacade extends GitFacadeSupport {
                 LOG.warn("Failed to write git " + gitAttributes + ". " + e, e);
             }
         }
-        System.out.println("Importing initial URLs: " + initialImportURLs);
         if (Strings.isNotBlank(initialImportURLs)) {
             String[] split = initialImportURLs.split(",");
             if (split != null) {
@@ -703,7 +750,7 @@ public class GitFacade extends GitFacadeSupport {
                         InputStream inputStream = null;
                         try {
                             inputStream = ConfigFacade.getSingleton().openURL(importURL);
-                        } catch (IOException e) {
+                        } catch (Throwable e) {
                             LOG.warn("Could not load initial import URL: " + importURL + ". " + e, e);
                             return;
                         }
@@ -714,7 +761,7 @@ public class GitFacade extends GitFacadeSupport {
 
                         try {
                             Zips.unzip(inputStream, rootFolder);
-                        } catch (IOException e) {
+                        } catch (Throwable e) {
                             LOG.warn("Failed to unzip initial import URL: " + importURL + ". " + e, e);
                         }
                     }
@@ -731,7 +778,7 @@ public class GitFacade extends GitFacadeSupport {
                 if (!Objects.equals(".git", name) && !Objects.equals(".gitattributes", name)) {
                     try {
                         count += addFiles(git, rootFolder, file);
-                    } catch (Exception e) {
+                    } catch (Throwable e) {
                         LOG.warn("Failed to add file " + name + ". " + e, e);
                     }
                 }
@@ -743,7 +790,7 @@ public class GitFacade extends GitFacadeSupport {
             CommitCommand commit = git.commit().setAll(true).setAuthor(personIdent).setMessage("Added import URLs: " + initialImportURLs);
             try {
                 commitThenPush(git, branch, commit);
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 LOG.warn("Failed to commit initial import of " + initialImportURLs + ". " + e, e);
             }
         }

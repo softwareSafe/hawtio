@@ -26,6 +26,7 @@ import javax.management.ObjectInstance;
 import javax.management.ObjectName;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.management.ManagementFactory;
@@ -38,20 +39,77 @@ public class OpenMavenURL {
 
     private static AetherFacade hack;
     private final String mavenCoords;
+    private boolean useAether = true;
 
     public OpenMavenURL(String mavenCoords) {
         this.mavenCoords = mavenCoords;
     }
 
+    @Override
+    public String toString() {
+        return "mvn:" + mavenCoords;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+
+        OpenMavenURL that = (OpenMavenURL) o;
+
+        if (!mavenCoords.equals(that.mavenCoords)) return false;
+
+        return true;
+    }
+
+    @Override
+    public int hashCode() {
+        return mavenCoords.hashCode();
+    }
+
+    public String getMavenCoords() {
+        return mavenCoords;
+    }
 
     public InputStream getInputStream() throws IOException {
         AetherFacadeMXBean mbean = findAetherMBean();
-        String fileName = null;
+        String fileName;
         try {
-            fileName = mbean.resolveUrlToFileName(mavenCoords);
+            if (useAether) {
+                fileName = mbean.resolveUrlToFileName(mavenCoords);
+            } else {
+                fileName = mbean.resolveArtifactUrlToFileName(mavenCoords);
+            }
         } catch (Exception e) {
             throw new IOException("Failed to resolve mvn:" + mavenCoords + ". " + e, e);
         }
+        return fileNameToStream(fileName);
+    }
+
+    public InputStream getInputStream(String remoteRepositoryUrls) throws IOException {
+        AetherFacadeMXBean mbean = findAetherMBean();
+        String fileName;
+        try {
+            if (useAether) {
+                fileName = mbean.resolveUrlAndRepositoriesToFileName(mavenCoords, remoteRepositoryUrls);
+            } else {
+                fileName = mbean.resolveArtifactUrlAndRepositoriesToFileName(mavenCoords, remoteRepositoryUrls);
+            }
+        } catch (Exception e) {
+            throw new IOException("Failed to resolve mvn:" + mavenCoords + ". " + e, e);
+        }
+        return fileNameToStream(fileName);
+    }
+
+    public boolean isUseAether() {
+        return useAether;
+    }
+
+    public void setUseAether(boolean useAether) {
+        this.useAether = useAether;
+    }
+
+    protected static InputStream fileNameToStream(String fileName) throws FileNotFoundException {
         if (fileName != null) {
             File file = new File(fileName);
             if (file.isFile() && file.exists()) {
@@ -75,10 +133,10 @@ public class OpenMavenURL {
                     }
                 }
             } catch (Exception e) {
-                LOG.warn("Could not find MBean " + mbeanName + " so using a default implementation of AetherFacadeMXBean");
+                LOG.info("Could not find MBean " + mbeanName + " so using a default implementation of AetherFacadeMXBean");
             }
         } else {
-            LOG.warn("No MBeanServer so using a default implementation of AetherFacadeMXBean");
+            LOG.info("No MBeanServer so using a default implementation of AetherFacadeMXBean");
         }
         if (hack == null) {
             hack = new AetherFacade();

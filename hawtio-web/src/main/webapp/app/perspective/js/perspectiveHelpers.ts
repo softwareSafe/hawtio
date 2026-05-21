@@ -1,3 +1,7 @@
+/// <reference path="../../core/js/coreHelpers.ts"/>
+/// <reference path="../../core/js/preferenceHelpers.ts"/>
+/// <reference path="../../junit/js/junitPlugin.ts"/>
+/// <reference path="metadata.ts"/>
 /**
  * @module Perspective
  */
@@ -11,7 +15,7 @@ module Perspective {
    * @for Perspective
    * @type String
    */
-  export var perspectiveSearchId = "p";
+  export var perspectiveSearchId: string = "p";
 
   /**
    * Lets you specify which perspective to default to if there's not a single active one
@@ -93,7 +97,7 @@ module Perspective {
    * @param {String} perspective
    * @return {Array}
    */
-  export function topLevelTabsForPerspectiveId(workspace, perspective) {
+  export function topLevelTabsForPerspectiveId(workspace: Workspace, perspective: string) {
     // lets sort using content which is the title in the navbar button, which is what the end user sees
     // if we sort on id, then they may be re-ordered, such as karaf.terminal
     var sortedTopLevelTabs = workspace.topLevelTabs.sortBy(f => f.content);
@@ -147,6 +151,18 @@ module Perspective {
 
   function filterTabs(tabs, workspace) {
     var matched = [];
+
+    function pushMatchedTab(tabSpec, tab) {
+      if (tab) {
+        var content = tabSpec.content;
+        if (content) {
+          tab = angular.copy(tab)
+          tab.content = content;
+        }
+        matched.push(tab);
+      }
+    }
+
     angular.forEach(tabs, (tabSpec) => {
       var href = tabSpec.href;
       var id = tabSpec.id;
@@ -164,25 +180,19 @@ module Perspective {
           // lets assume the tab is the tabSpec
           tab = tabSpec;
         }
-        if (tab) {
-          matched.push(tab);
-        }
+        pushMatchedTab(tabSpec, tab);
       } else if (id) {
         var tab = workspace.topLevelTabs.find((t) => {
           var tid = t.id;
           return tid && tid === id;
         });
-        if (tab) {
-          matched.push(tab);
-        }
+        pushMatchedTab(tabSpec, tab);
       } else if (rhref) {
         var tab = workspace.topLevelTabs.find((t) => {
           var thref = t.href();
           return thref && thref.match(rhref);
         });
-        if (tab) {
-          matched.push(tab);
-        }
+        pushMatchedTab(tabSpec, tab);
       }
     });
     return matched;
@@ -256,7 +266,6 @@ module Perspective {
       if (url.startsWith("/perspective/defaultPage") || url.startsWith("/login") || url.startsWith("/welcome") || url.startsWith("/index") ||
           // see metadata.ts for the fabric configuration for which plugins we want to be in the fabric perspective
           url.startsWith("/fabric") ||
-          url.startsWith("/kubernetes") ||
           url.startsWith("/profiles") ||
           url.startsWith("/dashboard") ||
           url.startsWith("/health") ||
@@ -264,8 +273,6 @@ module Perspective {
           (url.startsWith("/wiki") && url.has("/editFeatures"))) {
         answer = "fabric";
       }
-    } else if (Kubernetes.isKubernetes(workspace)) {
-      answer = "kubernetes";
     }
     answer = answer || Perspective.defaultPerspective || "container";
 
@@ -280,17 +287,25 @@ module Perspective {
    * @for Perspective
    * @param {ng.ILocationService} $location
    * @param {Core.Workspace} workspace
-   * @paran {*} jolokia
-   * @param {any} localStorage
+   * @paran {Jolokia.IJolokia} jolokia
+   * @param {Storage} localStorage
    * @return {String}
    */
-  export function defaultPage($location, workspace: Workspace, jolokia, localStorage) {
+  export function defaultPage($location, workspace: Workspace, jolokia: Jolokia.IJolokia, localStorage: Storage) {
+    // we should not show welcome screen from junit
+    var isJUnit = JUnit.isJUnitPluginEnabled(workspace);
+    if (isJUnit) {
+      log.info("JUnit detected");
+      // for junit we want to force junit as the default page
+      return "/junit/tests";
+    }
+
     // we should not show welcome screen from proxy or form chrome app
     var isProxy = Core.isProxyUrl($location);
     var isChomeApp = Core.isChromeApp();
 
     if (!isProxy && !isChomeApp && shouldShowWelcomePage(localStorage)) {
-      return "/welcome/";
+      return "/welcome";
     }
 
     // now find the configured default plugin, and then find the top level tab that matches the default plugin

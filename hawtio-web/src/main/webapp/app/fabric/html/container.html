@@ -1,6 +1,6 @@
 <div class="ng-cloak" ng-controller="Fabric.ContainerController">
 
-  <div ng-show="inDashboard">
+  <div ng-show="inDashboard"  style="display: none">
     <div class="controller-section-widget">
       <div class="row-fluid container-dashboard-controls">
         <div class="pull-left">
@@ -47,7 +47,7 @@
       Please wait, loading container details...
     </div>
 
-    <div ng-hide="loading">
+    <div ng-hide="loading" style="display: none">
 
       <div class="fabric-page-header row-fluid">
         <!-- TODO - rework this header in the css -->
@@ -72,9 +72,9 @@
 
           </span>
 
-          <button class="btn" ng-show="row.alive" ng-click="stop()" hawtio-show object-name="{{managerMBean}}" method-name="stopContainer"><i class="icon-off"></i> Stop</button>
+          <button class="btn" ng-show="row.alive" ng-click="stop()" ng-disabled="containerId == 'root'" hawtio-show object-name="{{managerMBean}}" method-name="stopContainer"><i class="icon-off"></i> Stop</button>
           <button class="btn" ng-hide="row.alive" ng-click="start()" hawtio-show object-name="{{managerMBean}}" method-name="startContainer"><i class="icon-play-circle"></i> Start</button>
-          <button class="btn" ng-click="confirmDeleteDialog.open()" hawtio-show object-name="{{managerMBean}}" method-name="destroyContainer"><i class="icon-remove"></i> Delete</button>
+          <button class="btn" ng-hide="row.root" ng-click="confirmDeleteDialog.open()" hawtio-show object-name="{{managerMBean}}" method-name="destroyContainer"><i class="icon-remove"></i> Delete</button>
           <a class="btn" ng-href="{{addToDashboardLink()}}" title="Add this view to a dashboard" data-placement="bottom">
             <i class="icon-share"></i></a>
         </div>
@@ -257,6 +257,20 @@
                   {{row.maximumPort}}
                 </dd>
               </dl>
+              <dl class="dl-horizontal" ng-show="displayJvmOpts()">
+                <dt>jvmSettings:</dt>
+                <dd>
+                  <input class="no-bottom-margin"
+                         type="text"
+                         ng-model="jvmOpts"
+                         style="width: 300px">
+                  <button class="btn"
+                          title="Save"
+                          ng-click="updateJvmOpts()">
+                    Save
+                  </button>
+                </dd>
+              </dl>
             </div>
 
             <div class="tab-pane" title="URLs">
@@ -270,7 +284,7 @@
                          style="width: 300px">
                   <button class="btn"
                           zero-clipboard
-                          data-clipboard-text="{{row.httpUrl}}"
+                          data-clipboard-text="{{row.httpUrl | maskPassword}}"
                           title="Click to copy this host to the clipboard">
                     <i class="icon-copy"></i>
                   </button>
@@ -315,7 +329,7 @@
                          style="width: 300px">
                   <button class="btn"
                           zero-clipboard
-                          data-clipboard-text="{{getGitURL(row.jolokiaUrl)}}"
+                          data-clipboard-text="{{getGitURL(row.jolokiaUrl) | maskPassword}}"
                           title="Click to copy this command to the clipboard">
                     <i class="icon-copy"></i>
                   </button>
@@ -330,7 +344,7 @@
                          style="width: 300px">
                   <button class="btn"
                           zero-clipboard
-                          data-clipboard-text="{{getSshURL(row.sshUrl)}}"
+                          data-clipboard-text="{{getSshURL(row.sshUrl) | maskPassword}}"
                           title="Click to copy this command to the clipboard">
                     <i class="icon-copy"></i>
                   </button>
@@ -345,7 +359,7 @@
                          style="width: 300px">
                   <button class="btn"
                           zero-clipboard
-                          data-clipboard-text="{{getJmxURL(row.jmxUrl)}}"
+                          data-clipboard-text="{{getJmxURL(row.jmxUrl) | maskPassword}}"
                           title="Click to copy this URL to the clipboard">
                     <i class="icon-copy"></i>
                   </button>
@@ -360,7 +374,7 @@
                          style="width: 300px">
                   <button class="btn"
                           zero-clipboard
-                          data-clipboard-text="{{row.jolokiaUrl}}"
+                          data-clipboard-text="{{row.jolokiaUrl | maskPassword}}"
                           title="Click to copy this URL to the clipboard">
                     <i class="icon-copy"></i>
                   </button>
@@ -375,7 +389,7 @@
                          style="width: 300px">
                   <button class="btn"
                           zero-clipboard
-                          data-clipboard-text="{{zookeeperUrl}}"
+                          data-clipboard-text="{{zookeeperUrl | maskPassword}}"
                           title="Click to copy this URL to the clipboard">
                     <i class="icon-copy"></i>
                   </button>
@@ -390,7 +404,7 @@
                          style="width: 300px">
                   <button class="btn"
                           zero-clipboard
-                          data-clipboard-text="{{mavenRepoUploadUri}}"
+                          data-clipboard-text="{{mavenRepoUploadUri | maskPassword}}"
                           title="Click to copy this URL to the clipboard">
                     <i class="icon-copy"></i>
                   </button>
@@ -405,7 +419,7 @@
                          style="width: 300px">
                   <button class="btn"
                           zero-clipboard
-                          data-clipboard-text="{{mavenRepoDownloadUri}}"
+                          data-clipboard-text="{{mavenRepoDownloadUri | maskPassword}}"
                           title="Click to copy this URL to the clipboard">
                     <i class="icon-copy"></i>
                   </button>
@@ -445,9 +459,9 @@
     </div>
   </div>
 
-  <div ng-include="'app/fabric/html/connectToContainerDialog.html'"></div>
+  <div ng-include="'app/fabric/html/connectToContainerDialog.html'" style="display: none"></div>
 
-  <div hawtio-confirm-dialog="deleteContainerDialog.show" ok-button-text="Yes" cancel-button-text="No" on-ok="delete()">
+  <div hawtio-confirm-dialog="deleteContainerDialog.show" ok-button-text="Yes" cancel-button-text="No" on-ok="delete()" style="display: none">
     <div class="dialog-body">
       <p>Delete this container?</p>
       <p>On clicking yes this container will be stopped and it's installation directory will be cleaned up.</p>
@@ -455,8 +469,8 @@
   </div>
 
   <div hawtio-confirm-dialog="deleteProfileDialog.show"
-       ok-button-text="Delete"
-       on-ok="deleteProfiles()">
+       ok-button-text="Remove"
+       on-ok="deleteProfiles()" style="display: none">
     <div class="dialog-body">
       <p>You are about to remove
         <ng-pluralize count="selectedProfiles.length"
@@ -468,7 +482,7 @@
     </div>
   </div>
 
-  <div modal="addProfileDialog.show">
+  <div modal="addProfileDialog.show" style="display: none">
     <form name="addProfile" class="form-horizontal no-bottom-margin" ng-submit="addProfiles()">
       <div class="modal-header"><h4>Add profiles to container: {{row.id}}</h4></div>
       <div id="dialog-body" class="modal-body">

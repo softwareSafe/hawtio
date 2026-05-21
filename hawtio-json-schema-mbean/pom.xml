@@ -21,8 +21,11 @@
       io.hawt.introspect,
     </fuse.osgi.export>
     <fuse.osgi.import>
+      org.osgi.framework;version="[1.5,2)",
+      org.osgi.framework.wiring;version="[1.0,2)",
       io.hawt.jsonschema*;resolution:=optional,
       io.hawt.introspect*;resolution:=optional,
+      org.slf4j;resolution:=optional;version="[1.6,2)",
       *
     </fuse.osgi.import>
   </properties>
@@ -97,12 +100,6 @@
       <artifactId>junit</artifactId>
       <version>${junit-version}</version>
       <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>io.fabric8</groupId>
-      <artifactId>fabric-openshift</artifactId>
-        <version>${fabric-test-version}</version>
-        <scope>test</scope>
     </dependency>
 
   </dependencies>

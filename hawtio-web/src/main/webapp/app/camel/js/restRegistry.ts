@@ -1,7 +1,10 @@
 /// <reference path="camelPlugin.ts"/>
 module Camel {
 
-  _module.controller("Camel.RestServiceController", ["$scope", "$location", "workspace", "jolokia", ($scope, $location, workspace:Workspace, jolokia) => {
+  _module.controller("Camel.RestServiceController", ["$scope", "$location", "workspace", "jolokia", "localStorage", ($scope, $location, workspace:Workspace, jolokia, localStorage) => {
+    var camelJmxDomain = localStorage['camelJmxDomain'] || "org.apache.camel";
+
+    $scope.workspace = workspace;
 
     $scope.data = [];
     $scope.selectedMBean = null;
@@ -78,6 +81,20 @@ module Camel {
         cellFilter: null,
         width: "*",
         resizable: true
+      },
+      {
+        field: 'routeId',
+        displayName: 'Route Id',
+        cellFilter: null,
+        width: "*",
+        resizable: true
+      },
+      {
+        field: 'description',
+        displayName: 'Description',
+        cellFilter: null,
+        width: "*",
+        resizable: true
       }
     ];
 
@@ -115,7 +132,9 @@ module Camel {
                 produces: entry.produces,
                 inType: entry.inType,
                 outType: entry.outType,
-                state: entry.state
+                state: entry.state,
+                routeId: entry.routeId,
+                description: entry.description
               }
             );
           }
@@ -143,7 +162,7 @@ module Camel {
 
     function loadRestRegistry() {
       console.log("Loading RestRegistry data...");
-      var mbean = getSelectionCamelRestRegistry(workspace);
+      var mbean = getSelectionCamelRestRegistry(workspace, camelJmxDomain);
       if (mbean) {
         jolokia.request({type: 'exec', mbean: mbean, operation: 'listRestServices'}, onSuccess(onRestRegistry));
       }

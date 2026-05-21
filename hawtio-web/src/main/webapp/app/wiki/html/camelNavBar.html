@@ -13,16 +13,16 @@
               <li class="pull-right" ng-show="sourceLink()">
       -->
       <li class="pull-right">
-        <a href="" id="saveButton" ng-disabled="!modified" ng-click="save()"
-           ng-class="{'nav-primary' : modified}"
+        <a ng-href="" id="saveButton" ng-disabled="!modified" ng-click="save(); $event.stopPropagation();"
+           ng-class="{'nav-primary' : modified, 'nav-primary-disabled' : !modified}"
            title="Saves the Camel document">
           <i class="icon-save"></i> Save</a>
       </li>
-      <li class="pull-right">
-        <a href="" id="cancelButton" ng-click="cancel()"
-           title="Discards any updates">
-          <i class="icon-remove"></i> Cancel</a>
-      </li>
+      <!--<li class="pull-right">-->
+        <!--<a href="" id="cancelButton" ng-click="cancel()"-->
+           <!--title="Discards any updates">-->
+          <!--<i class="icon-remove"></i> Cancel</a>-->
+      <!--</li>-->
 
       <li class="pull-right">
         <a ng-href="{{sourceLink()}}" title="View source code"

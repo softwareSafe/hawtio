@@ -9,7 +9,7 @@ module UI {
     return new UI.ColorPicker()
   });
 
-  export var selected:string = "selected";
+  export var selected:string = "color-picker-selected";
   export var unselected:string = "unselected";
 
   /**
@@ -57,7 +57,7 @@ Use it like:
       };
     };
 
-    public controller = ["$scope", "$element", "timeout", ($scope, $element, $timeout) => {
+    public controller = ["$scope", "$element", "$timeout", ($scope, $element, $timeout) => {
 
       $scope.popout = false;
 

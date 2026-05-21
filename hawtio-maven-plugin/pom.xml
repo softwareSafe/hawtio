@@ -35,6 +35,12 @@
       <groupId>org.apache.maven</groupId>
       <artifactId>maven-project</artifactId>
       <version>2.0</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.apache.maven.wagon</groupId>
+          <artifactId>wagon-provider-api</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
 
     <!-- for the test goal -->
@@ -76,6 +82,13 @@
       <scope>provided</scope>
     </dependency>
 
+    <!-- for boot up spring-boot with spring-boot goal -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-loader-tools</artifactId>
+      <version>${spring-boot-version}</version>
+      <scope>provided</scope>
+    </dependency>
   </dependencies>
 
 </project>

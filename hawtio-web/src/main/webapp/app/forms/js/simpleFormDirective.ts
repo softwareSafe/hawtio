@@ -1,4 +1,9 @@
+/// <reference path="../../baseIncludes.ts"/>
+/// <reference path="formHelpers.ts"/>
+/// <reference path="mappingRegistry.ts"/>
 module Forms {
+
+  var log:Logging.Logger = Logger.get("Core");
 
   export class SimpleFormConfig {
 
@@ -33,6 +38,8 @@ module Forms {
     public labelclass = 'control-label';
 
     public showtypes = 'false';
+    public showhelp = 'true';
+    public showempty = 'true';
 
     public onsubmit = 'onSubmit';
 
@@ -205,7 +212,7 @@ module Forms {
 
         if (onSubmit === null) {
           onSubmit = function (json, form) {
-            Core.notification('error', 'No submit handler defined for form ' + form.get(0).name);
+            log.debug("No submit handler defined for form:", form.get(0).name)
           }
         }
 
@@ -228,7 +235,7 @@ module Forms {
         var autoFocus = form.find("*[autofocus]");
         if (!autoFocus || !autoFocus.length) {
           if (firstControl) {
-            console.log("No autofocus element, so lets add one!");
+            log.debug("No autofocus element, so lets add one!");
             var input = firstControl.find("input").first() || firstControl.find("select").first();
             if (input) {
               input.attr("autofocus", "true");
@@ -318,13 +325,46 @@ module Forms {
         if (property.hidden) {
           return;
         }
+
+        // special for expression (Apache Camel)
+        if (property.kind === "expression") {
+          propSchema = Forms.lookupDefinition("expression", fullSchema);
+
+          // create 2 inputs, the 1st is the drop down with the languages
+          // and then merge the 2 inputs together, which is a hack
+          // but easier to do than change the complicated Forms.createWidget to do a widget with a selectbox + input
+          var childId = id + ".language";
+          var childId2 = id + ".expression";
+
+          // for the 2nd input we need to use the information from the original property for title, description, required etc.
+          var adjustedProperty = jQuery.extend(true, {}, propSchema.properties.expression);
+          adjustedProperty.description = property.description;
+          adjustedProperty.title = property.title;
+          adjustedProperty.required = property.required;
+
+          var input:JQuery = Forms.createWidget(propTypeName, propSchema.properties.language, schema, config, childId, ignorePrefixInLabel, configScopeName, true, disableHumanizeLabel);
+          var input2:JQuery = Forms.createWidget(propTypeName, adjustedProperty, schema, config, childId2, ignorePrefixInLabel, configScopeName, true, disableHumanizeLabel);
+
+          // move the selectbox from input to input2 as we want it to be on the same line
+          var selectWidget = input.find("select");
+          var inputWidget = input2.find("input");
+          if (selectWidget && inputWidget) {
+            // adjust the widght so the two inputs can be on the same line and have same combined length as the others (600px)
+            selectWidget.attr("style", "width: 120px; margin-right: 10px");
+            inputWidget.attr("style", "width: 470px");
+            inputWidget.before(selectWidget);
+          }
+
+          fieldset.append(input2);
+          return;
+        }
+
         var nestedProperties = null;
         if (!propSchema && "object" === propTypeName && property.properties) {
           // if we've no type name but have nested properties on an object type use those
           nestedProperties = property.properties;
         } else if (propSchema && Forms.isObjectType(propSchema)) {
           // otherwise use the nested properties from the related schema type
-          //console.log("type name " + propTypeName + " has nested object type " + JSON.stringify(propSchema, null, "  "));
           nestedProperties = propSchema.properties;
         }
         if (nestedProperties) {

@@ -3,6 +3,7 @@
 /// <reference path="../../git/js/gitHelpers.ts"/>
 /// <reference path="../../git/js/git.ts"/>
 /// <reference path="../../fabric/js/fabricHelpers.ts"/>
+/// <reference path="../../helpers/js/urlHelpers.ts"/>
 /**
  * @module Wiki
  */
@@ -41,6 +42,16 @@ module Wiki {
   var defaultLowerCaseFileNamePattern = /^[a-z0-9._-]*$/;
   var defaultLowerCaseFileNamePatternInvalid = "Name must be: lower-case letters, numbers, and . _ or - characters";
 
+  export interface GenerateOptions {
+    workspace: Core.Workspace;
+    form: any;
+    name: string;
+    branch: string;
+    parentId: string;
+    success: (fileContents?:string) => void;
+    error: (error:any) => void;
+  }
+
   /**
    * The wizard tree for creating new content in the wiki
    * @property documentTemplates
@@ -63,8 +74,8 @@ module Wiki {
       profile: true,
       addClass: "icon-book green",
       exemplar: "user-profile",
-      regex: defaultLowerCaseFileNamePattern,
-      invalid: defaultLowerCaseFileNamePatternInvalid,
+      regex: defaultFileNamePattern,
+      invalid: defaultFileNamePatternInvalid,
       fabricOnly: true
     },
     {
@@ -97,16 +108,18 @@ module Wiki {
           var response = workspace.jolokia.request( {type: "read", mbean: mbean, attribute: "SecurityProviderInfo" }, {
             success: (response)=>{
               $scope.securityProviderInfo = response.value;
+              Core.$apply($scope);
             },
             error: (response) => {
               console.log('Could not find the supported security algorithms: ', response.error);
+              Core.$apply($scope);
             }
           });
         },
-        generate: function(workspace, form, success, error) {
-          var encodedForm = JSON.stringify(form)
+        generate: function(options:GenerateOptions) {
+          var encodedForm = JSON.stringify(options.form)
           var mbean = 'hawtio:type=KeystoreService';
-          var response = workspace.jolokia.request( {
+          var response = options.workspace.jolokia.request( {
               type: 'exec', 
               mbean: mbean,
               operation: 'createKeyStoreViaJSON(java.lang.String)',
@@ -114,10 +127,10 @@ module Wiki {
             }, {
               method:'POST',
               success:function(response) {
-                success(response.value)
+                options.success(response.value)
               },
               error:function(response){
-                error(response.error)
+                options.error(response.error)
               }
             });
         },
@@ -178,7 +191,6 @@ module Wiki {
              }
            }
         }
-
       }
     },
     {
@@ -188,6 +200,14 @@ module Wiki {
       regex: defaultFileNamePattern,
       invalid: defaultFileNamePatternInvalid,
       extension: ".md"
+    },
+    {
+      label: "Text Document",
+      tooltip: "A plain text file",
+      exemplar: "document.txt",
+      regex: defaultFileNamePattern,
+      invalid: defaultFileNamePatternInvalid,
+      extension: ".txt"
     },
     {
       label: "HTML Document",
@@ -253,6 +273,14 @@ module Wiki {
     return Git.createGitRepository(workspace, jolokia, localStorage) !== null;
   }
 
+  export function goToLink(link, $timeout, $location) {
+    var href = Core.trimLeading(link, "#");
+    $timeout(() => {
+      log.debug("About to navigate to: " + href);
+      $location.url(href);
+    }, 100);
+  }
+
   /**
    * Returns all the links for the given branch for the custom views, starting with "/"
    * @param $scope
@@ -293,7 +321,6 @@ module Wiki {
         }
         if ( template.generated.init ) {
           template.generated.init(workspace, $scope);
-          template.generated.init = null
         }
       }
 
@@ -378,13 +405,19 @@ module Wiki {
 
   export function editLink(branch:string, pageId:string, $location) {
     var link:string = null;
-    var start = startLink(branch);
-    if (pageId) {
-      link = start + "/edit/" + encodePath(pageId);
-    } else {
-      // lets use the current path
-      var path = $location.path();
-      link = "#" + path.replace(/(view|create)/, "edit");
+    var format = Wiki.fileFormat(pageId);
+    switch (format) {
+      case "image":
+        break;
+      default:
+      var start = startLink(branch);
+      if (pageId) {
+        link = start + "/edit/" + encodePath(pageId);
+      } else {
+        // lets use the current path
+        var path = $location.path();
+        link = "#" + path.replace(/(view|create)/, "edit");
+      }
     }
     return link;
   }
@@ -416,9 +449,12 @@ module Wiki {
     return pageId.split("/").map(decodeURIComponent).join("/");
   }
 
-  export function fileFormat(name:string, fileExtensionTypeRegistry) {
+  export function fileFormat(name:string, fileExtensionTypeRegistry?) {
     var extension = fileExtension(name);
     var answer = null;
+    if (!fileExtensionTypeRegistry) {
+      fileExtensionTypeRegistry = Core.injector.get("fileExtensionTypeRegistry");
+    }
     angular.forEach(fileExtensionTypeRegistry, (array, key) => {
       if (array.indexOf(extension) >= 0) {
         answer = key;
@@ -472,7 +508,7 @@ module Wiki {
    * @param {String} name
    * @return {String}
    */
-  export function hideFineNameExtensions(name) {
+  export function hideFileNameExtensions(name) {
     if (name) {
       angular.forEach(Wiki.hideExtensions, (extension) => {
         if (name.endsWith(extension)) {
@@ -487,9 +523,37 @@ module Wiki {
    * Returns the URL to perform a GET or POST for the given branch name and path
    */
   export function gitRestURL(branch: string, path: string) {
-    if (!branch) branch = "master";
-    if (!path) path = "/";
-    return Core.url("/git/" + branch + (path.startsWith("/") ? "" : "/") + path);
+    var url = gitRelativeURL(branch, path);
+    url = Core.url('/' + url);
+
+    var connectionName = Core.getConnectionNameParameter(location.search);
+    if (connectionName) {
+      var connectionOptions = Core.getConnectOptions(connectionName);
+      if (connectionOptions) {
+        connectionOptions.path = url;
+        url = <string>Core.createServerConnectionUrl(connectionOptions);
+      }
+    }
+
+    return url;
+  }
+
+  /**
+   * Returns a relative URL to perform a GET or POST for the given branch/path
+   */
+  export function gitRelativeURL(branch: string, path: string) {
+    branch = branch || "master";
+    path = path || "/";
+    return UrlHelpers.join("git/" + branch, path);
+  }
+
+  /**
+   * Return a relative URL without "git" prepended
+   */
+  export function relativeURL(branch: string, path: string) {
+    branch = branch || "master";
+    path = path || "/";
+    return UrlHelpers.join(branch, path);
   }
 
 
@@ -507,20 +571,24 @@ module Wiki {
    */
   export function fileIconHtml(row) {
     var name = row.name;
+    var path = row.path;
+    var branch = row.branch ;
     var directory = row.directory;
     var xmlNamespaces = row.xmlNamespaces;
     var iconUrl = row.iconUrl;
     var entity = row.entity;
     if (entity) {
       name = name || entity.name;
+      path = path || entity.path;
+      branch = branch || entity.branch;
       directory = directory || entity.directory;
       xmlNamespaces = xmlNamespaces || entity.xmlNamespaces;
       iconUrl = iconUrl || entity.iconUrl;
     }
+    branch = branch || "master";
     var css = null;
-    var icon = null;
+    var icon:string = null;
     var extension = fileExtension(name);
-
     // TODO could we use different icons for markdown v xml v html
     if (xmlNamespaces && xmlNamespaces.length) {
       if (xmlNamespaces.any((ns) => Wiki.camelNamespaces.any(ns))) {
@@ -530,24 +598,41 @@ module Wiki {
       } else if (xmlNamespaces.any((ns) => Wiki.activemqNamespaces.any(ns))) {
         icon = "img/icons/messagebroker.svg";
       } else {
-        console.log("file " + name + " has namespaces " + xmlNamespaces);
+        log.debug("file " + name + " has namespaces " + xmlNamespaces);
       }
     }
-    if (iconUrl) {
+    if (iconUrl || (extension && (['png', 'svg', 'jpg', 'gif'].indexOf(extension) >= 0))) {
       css = null;
-      icon = 'git/' + iconUrl;
+      if (iconUrl) {
+          icon = Fabric.toIconURL(null, iconUrl);;
+      } else {
+          icon = Wiki.relativeURL(branch, path);
+          icon = Fabric.toIconURL(null, icon);
+      }
     }
     if (!icon) {
       if (directory) {
-        if ("profile" === extension) {
-          css = "icon-book";
-        } else {
-          css = "icon-folder-close";
+        switch (extension) {
+          case 'profile':
+            css = "icon-book";
+            break;
+          default:
+            // log.debug("No match for extension: ", extension, " using a generic folder icon");
+            css = "icon-folder-close";
         }
-      } else if ("xml" === extension) {
-        css = "icon-file-text";
       } else {
-        css = "icon-file-alt";
+        switch (extension) {
+          case 'json':
+          case 'xml':
+            css = "icon-file-text";
+            break;
+          case 'md':
+            css = "icon-file-text-alt";
+            break;
+          default:
+            // log.debug("No match for extension: ", extension, " using a generic file icon");
+            css = "icon-file-alt";
+        }
       }
     }
     if (icon) {
@@ -565,7 +650,9 @@ module Wiki {
       return "icon-folder-close";
     }
     if ("xml" === extension) {
-      return "icon-cog";
+        return "icon-cog";
+    } else if ("md" === extension) {
+        return "icon-file-text-alt";
     }
     // TODO could we use different icons for markdown v xml v html
     return "icon-file-alt";
@@ -583,7 +670,11 @@ module Wiki {
    */
   export function initScope($scope, $routeParams, $location) {
     $scope.pageId = Wiki.pageId($routeParams, $location);
-    $scope.branch = $routeParams["branch"] || $location.search()["branch"];
+    var branch = $routeParams["branch"];
+    if (branch == 'default-version') {
+      branch = $scope.defaultVersion;
+    }
+    $scope.branch = branch || $location.search()["branch"];
     $scope.objectId = $routeParams["objectId"];
     $scope.startLink = Wiki.startLink($scope.branch);
     $scope.historyLink = startLink($scope.branch) + "/history/" + ($scope.pageId || "");

@@ -1,9 +1,8 @@
+/// <reference path="../../core/js/folder.ts"/>
+/// <reference path="../../core/js/workspace.ts"/>
 /**
  * @module Jmx
  */
-/// <reference path="../../core/js/folder.ts"/>
-/// <reference path="../../core/js/workspace.ts"/>
-/// <reference path="./lazyLoaders.ts"/>
 module Jmx {
 
   export var log:Logging.Logger = Logger.get("JMX");
@@ -25,20 +24,20 @@ module Jmx {
 
 
   export function registerLazyLoadHandler(domain: string, lazyLoaderFactory: (folder: Core.Folder) => any) {
-    if (!lazyLoaders) {
-      lazyLoaders = {};
+    if (!Core.lazyLoaders) {
+      Core.lazyLoaders = {};
     }
-    var array = lazyLoaders[domain];
+    var array = Core.lazyLoaders[domain];
     if (!array) {
       array = [];
-      lazyLoaders[domain] = array;
+      Core.lazyLoaders[domain] = array;
     }
     array.push(lazyLoaderFactory);
   }
 
   export function unregisterLazyLoadHandler(domain: string, lazyLoaderFactory: (folder: Core.Folder) => any) {
-    if (lazyLoaders) {
-      var array = lazyLoaders[domain];
+    if (Core.lazyLoaders) {
+      var array = Core.lazyLoaders[domain];
       if (array) {
         array.remove(lazyLoaderFactory);
       }
@@ -152,6 +151,27 @@ module Jmx {
     return typeNames;
   }
 
+  /**
+   * Escape only '<' and '>' as opposed to Core.escapeHtml() and _.escape()
+   * 
+   * @param {string} str string to be escaped
+   */
+  export function escapeTagOnly(str: string): string {
+    var tagChars = {
+      "<": "&lt;",
+      ">": "&gt;"
+    };
+    if (!angular.isString(str)) {
+      return str;
+    }
+    var escaped = "";
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charAt(i);
+      escaped += tagChars[c] || c;
+    }
+    return escaped;
+  }
+
   export function enableTree($scope, $location: ng.ILocationService, workspace: Core.Workspace, treeElement, children, redraw = false, onActivateFn = null) {
     //$scope.workspace = workspace;
     if (treeElement.length) {
@@ -177,7 +197,7 @@ module Jmx {
           }
           if (plugin) {
             console.log("Lazy loading folder " + folder.title);
-            var oldChildren = folder.childen;
+            var oldChildren = folder.children;
             plugin(workspace, folder, () => {
               treeNode.setLazyNodeStatus(DTNodeStatus_Ok);
               var newChildren = folder.children;
@@ -190,6 +210,18 @@ module Jmx {
             });
           } else {
             treeNode.setLazyNodeStatus(DTNodeStatus_Ok);
+          }
+        },
+        onExpand: function(flag:any, node:DynaTreeNode) {
+          // reflect the "expand" status from dynatree in Folder structure
+          // this will also preserve expand status when redrawin tree!
+          // see "this.data = $.extend({}, $.ui.dynatree.nodedatadefaults, data);" in jquery.dynatree. "data" is Folder object
+          node.data.expand = flag;
+          if ((<any>node.data).isFolder()) {
+            var parent = (<any>node.data).children[0].parent;
+            if (parent) {
+              parent.expand = flag;
+            }
           }
         },
         onClick: function (node:DynaTreeNode, event:Event) {

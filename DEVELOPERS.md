@@ -2,6 +2,10 @@ We love [contributions](http://hawt.io/contributing/index.html). This page is in
 
 Welcome and enjoy! Its hawt, but stay cool! :)
 
+<div class="alert alert-info">
+Hawtio 2.x Overview!  Ooh, shiny shiny...  <a href="https://github.com/hawtio/hawtio/blob/master/docs/Overview2dotX.md">look here!</a>
+</div>
+
 ## Building the code
 
 Check out <a class="btn btn-primary btn-large" href="http://hawt.io/building/index.html">How To Build The Code</a> if you want to start hacking on the source.
@@ -132,6 +136,21 @@ In the console type the following
 
 You have now defined a variable called _s_ which contains all the values in the active AngularJS scope so you can navigate into the scope and inspect values or invoke functions in the REPL, etc.
 
+#### Handy JQuery debugging tip
+
+Open the JavaScript Console and select the _Console_ tab so you can type expressions into the shell.
+Select a DOM element (e.g., button) for which you want to check what jquery event handlers are attached.
+In the console type:
+
+    jQuery._data($0, "events")
+
+You'll get array of events. When you expand the events and go to "handler" member (e.g., `click->0->handler`), you can:
+
+* in Firebug right click `function()` and select _Inspect in Script Panel_
+* in Chrome dev tools right click `function()` and select _Show Function Definition_
+
+to see the body of handler method.
+
 ### Handy AngularJS programming tips
 
 #### Use a nested scope object to own state for 2 way binding
@@ -163,3 +182,14 @@ hawtio uses local storage to store preferences and preferred views for different
 You can view the current Local Storage in the Chrome developer tools console in the Resources / Local Storage tab.
 
 If you ever want to clear it out in Chrome on OS X you'll find this located at `~/Library/Application Support/Google/Chrome/Default/Local Storage`.
+
+
+### Updating the hawtio website
+
+The website is automatic build and updated on each commit. There is a CI job on circleci that runs
+
+    https://circleci.com/gh/hawtio/hawtio
+
+The task runs the script `ci-website.sh` that builds the website. If anything goes wrong, the errors are usully shown in the CI job output (link above).
+
+

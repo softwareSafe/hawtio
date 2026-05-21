@@ -59,6 +59,10 @@ module Osgi {
     });
 
     $scope.addPid = (newPid) => {
+      if ($scope.configurations.any((c) => c['pid'] == newPid)) {
+        Core.notification("error", "pid \"" + newPid + "\" already exists.");
+        return;
+      }
       $scope.addPidDialog.close();
       var mbean = getHawtioConfigAdminMBean($scope.workspace);
       if (mbean && newPid) {
@@ -68,6 +72,24 @@ module Osgi {
           updateTableContents();
         }));
       }
+    };
+
+    $scope.createConfigInstance = ($event, config) => {
+        $event.preventDefault();
+        var mbean = getHawtioConfigAdminMBean(workspace);
+        if (mbean) {
+            var pidMBean = getSelectionConfigAdminMBean($scope.workspace);
+            $scope.jolokia.execute(pidMBean, "createFactoryConfiguration", config.pid, onSuccess((response) => {
+                var pid = response;
+                var json = JSON.stringify({});
+                $scope.jolokia.execute(mbean, "configAdminUpdate", pid, json, onSuccess((resp) => {
+                    Core.notification("success", "Successfully created pid: " + pid);
+                    updateTableContents();
+                }, errorHandler("Failed to create new PID: ")));
+
+            }, errorHandler("Failed to create new PID: ")));
+        }
+
     };
 
     $scope.$on("$routeChangeSuccess", function (event, current, previous) {

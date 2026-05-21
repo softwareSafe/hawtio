@@ -1,4 +1,4 @@
-<div ng-controller="Quartz.QuartzController">
+<div>
 
   <div class="span12 well" ng-hide="selectedScheduler">
     <form>
@@ -29,6 +29,10 @@
                     ng-disabled="gridOptions.selectedItems.length == 0"
                     class="btn" ng-click="onBeforeUpdateTrigger()" title="Update trigger">
                   <i class="icon-edit"></i></button>
+                <button
+                    ng-disabled="gridOptions.selectedItems.length == 0"
+                    class="btn" ng-click="onBeforeManualTrigger()" title="Manually trigger">
+                  <i class="icon-play"></i></button>
               </div>
             </div>
           </fieldset>
@@ -43,14 +47,27 @@
         </div>
       </div>
 
+      <div hawtio-confirm-dialog="showManualTriggerDialog" ok-button-text="Fire now" cancel-button-text="Cancel" on-ok="onManualTrigger()"
+           title="Manually fire trigger">
+        <div class="dialog-body">
+          <div simple-form data='manualTriggerSchema' entity='manualTrigger'>
+          </div>
+        </div>
+      </div>
+
       <div class="pull-right">
+       <div class="section-filter">
         <form class="form-inline no-bottom-margin">
           <fieldset>
             <div class="control-group inline-block">
               <input type="text" class="search-query" placeholder="Filter..." ng-model="gridOptions.filterOptions.filterText">
+              <i class="icon-remove clickable"
+                  title="Clear filter"
+                  ng-click="gridOptions.filterOptions.filterText = ''"></i>
             </div>
           </fieldset>
         </form>
+       </div>
       </div>
     </div>
 

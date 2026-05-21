@@ -23,6 +23,22 @@ module Jmx {
               $scope.size($scope.mbeans) > 0 && $scope.size($scope.metrics) > 0;
     };
 
+
+    $scope.canEditChart = () => {
+      // Similar to can view chart, although rules are slightly different for parents
+      var result;
+      if (workspace.selection && workspace.selection.isFolder()) {
+        // For ENTESB-4165.  This is a bit hacky but needed to deal with special conditions like
+        // where there is only a single queue or topic
+        result =  $scope.selectedAttributes.length && $scope.selectedMBeans.length &&
+            ($scope.size($scope.mbeans) + $scope.size($scope.metrics) > 2);
+      } else {
+        result =  $scope.selectedAttributes.length && $scope.selectedMBeans.length &&
+            $scope.size($scope.mbeans) > 0 && $scope.size($scope.metrics) > 0;
+      }
+      return result;
+    }
+
     $scope.showAttributes = () => {
       return $scope.canViewChart() && $scope.size($scope.metrics) > 1;
     };
@@ -41,7 +57,7 @@ module Jmx {
         search["att"] = $scope.selectedAttributes;
       }
       // if we are on an mbean with no children lets discard an unnecessary parameter
-      if ($scope.selectedMBeans.length === $scope.size($scope.mbeans) && $scope.size($scope.mbeans) === 1) {
+      if (!workspace.selection.isFolder() && $scope.selectedMBeans.length === $scope.size($scope.mbeans) && $scope.size($scope.mbeans) === 1) {
         delete search["el"];
       } else {
         search["el"] = $scope.selectedMBeans;
@@ -59,7 +75,7 @@ module Jmx {
 
     function render() {
       var node = workspace.selection;
-      if (!angular.isDefined(node)) {
+      if (!angular.isDefined(node) || node === null) {
         return;
       }
 
@@ -82,11 +98,24 @@ module Jmx {
           if (name && mbean) {
             mbeanCounter++;
             $scope.mbeans[name] = name;
-            // we need to escape the mbean path for list
-            var listKey = escapeMBeanPath(mbean);
-            //var listKey = encodeMBeanPath(mbean);
-            jolokia.list(listKey, onSuccess((meta) => {
-              var attributes = meta.attr;
+
+            // use same logic as the JMX attributes page which works better than jolokia.list which has problems with
+            // mbeans with special characters such as ? and query parameters such as Camel endpoint mbeans
+            var asQuery = (node) => {
+              // we need to escape the mbean path for list
+              var path = escapeMBeanPath(node);
+              var query = {
+                type: "list",
+                path: path,
+                ignoreErrors: true
+              };
+              return query;
+            };
+            var infoQuery = asQuery(mbean);
+
+            // must use post, so see further below where we pass in {method: "post"}
+            jolokia.request(infoQuery, onSuccess((meta) => {
+              var attributes = meta.value.attr;
               if (attributes) {
                 for (var key in attributes) {
                   var value = attributes[key];
@@ -109,14 +138,14 @@ module Jmx {
                   var elementNames = toSearchArgumentArray(search["el"]);
                   if (attributeNames && attributeNames.length) {
                     attributeNames.forEach((name) => {
-                      if ($scope.metrics[name]) {
+                      if ($scope.metrics[name] && $scope.selectedAttributes.none(el => el === name)) {
                         $scope.selectedAttributes.push(name);
                       }
                     });
                   }
                   if (elementNames && elementNames.length) {
                     elementNames.forEach((name) => {
-                      if ($scope.mbeans[name]) {
+                      if ($scope.mbeans[name] && $scope.selectedMBeans.none(el => el === name)) {
                         $scope.selectedMBeans.push(name);
                       }
                     });
@@ -141,7 +170,10 @@ module Jmx {
                   Core.$apply($scope);
                 }
               }
-            }));
+
+              // update the website
+              Core.$apply($scope);
+            }, {method: "post"}));
           }
         });
       }

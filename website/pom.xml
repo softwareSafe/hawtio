@@ -15,23 +15,15 @@
   <description>The hawt.io Website and Documentation</description>
 
   <properties>
+    <site-url>ssh:git@github.com:hawtio/hawtio.git</site-url>
     <jettyPort>8000</jettyPort>
 
     <!-- lets use the latest greatest! :) -->
     <hawtio-release-version>${project.version}</hawtio-release-version>
 
-    <scala-version>2.9.0</scala-version>
-<!--
-    TODO lets not use 2.10 scala yet as it seems the 1.6.1 distro of scalate borks the scalate plugin
-    Or at least I've not figured out yet how to run it! :)
-    Wonder if the maven-scalate-plugin_2.10 needs to be called maven-scalate-plugin?
-
-    <scala-version>2.10.0</scala-version>
-    <scala-plugin-version>3.1.2</scala-plugin-version>
-    <scalate-version>1.6.1</scalate-version>
--->
-    <scala-plugin-version>3.0.2</scala-plugin-version>
-    <scalate-version>1.5.3</scalate-version>
+    <scala-version>2.11.8</scala-version>
+    <scala-plugin-version>3.2.2</scala-plugin-version>
+    <scalate-version>1.7.1</scalate-version>
 
     <netbeans.hint.deploy.server>Tomcat60</netbeans.hint.deploy.server>
   </properties>
@@ -47,8 +39,8 @@
     -->
 
     <dependency>
-      <groupId>org.fusesource.scalate</groupId>
-      <artifactId>scalate-page</artifactId>
+      <groupId>org.scalatra.scalate</groupId>
+      <artifactId>scalate-page_2.11</artifactId>
 <!--
       <artifactId>scalate-page_2.10</artifactId>
 -->
@@ -162,7 +154,7 @@
                       find src/main/webapp/app -name "img" | grep "/doc/"
                       then removing the prefix and postfix :)
                   -->
-                <ac:for list="api,camel,core,forcegraph,jboss,jetty,jmx,junit,quartz,tomcat" param="file" xmlns:ac="antlib:net.sf.antcontrib">
+                <ac:for list="core,fabric,forcegraph" param="file" xmlns:ac="antlib:net.sf.antcontrib">
                   <sequential>
                     <echo>Processing plugin @{file}</echo>
                     <mkdir dir="${project.build.directory}/sitegen/plugins/@{file}/app/@{file}"/>
@@ -175,21 +167,24 @@
                 </ac:for>
 
                 <!-- copy the directives site -->
+<!--
                 <mkdir dir="${project.build.directory}/sitegen/directives"/>
                 <copy todir="${project.build.directory}/sitegen/directives">
                   <fileset dir="${basedir}/../hawtio-directives/target/hawtio-directives-${project.version}">
                     <include name="**/*.*"/>
                   </fileset>
                 </copy>
+-->
 
                 <!-- copy the api docs -->
+<!--                
                 <mkdir dir="${project.build.directory}/sitegen/ts-api"/>
                 <copy todir="${project.build.directory}/sitegen/ts-api">
                   <fileset dir="${basedir}/../hawtio-api-docs/target/hawtio-api-docs-${project.version}">
                     <include name="**/*.*"/>
                   </fileset>
                 </copy>
-
+-->
               </target>
             </configuration>
             <goals>
@@ -244,19 +239,16 @@
       </plugin>
 
       <plugin>
-        <groupId>org.fusesource.scalate</groupId>
-        <artifactId>maven-scalate-plugin</artifactId>
-<!--
-        <artifactId>maven-scalate-plugin_2.10</artifactId>
--->
+        <groupId>org.scalatra.scalate</groupId>
+        <artifactId>maven-scalate-plugin_2.11</artifactId>
         <version>${scalate-version}</version>
         <configuration>
-          <warSourceDirectory>${basedir}/src</warSourceDirectory>
+          <webappDirectory>${basedir}/src</webappDirectory>
 <!--
           <targetDirectory>${project.build.directory}/site</targetDirectory>
 -->
           <remoteServerId>github-project-site</remoteServerId>
-          <remoteServerUrl>gitsite:git@github.com/hawtio/hawtio.git</remoteServerUrl>
+          <remoteServerUrl>${site-url}</remoteServerUrl>
         </configuration>
         <executions>
           <execution>
@@ -393,7 +385,7 @@
 
     <site>
       <id>github-project-site</id>
-      <url>gitsite:git@github.com/hawtio/hawtio.git</url>
+      <url>${site-url}</url>
     </site>
   </distributionManagement>
 

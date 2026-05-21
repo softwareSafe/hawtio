@@ -52,6 +52,10 @@
       <input id="showPlatformBundles" type="checkbox" ng-model="display.showPlatformBundles">
       &nbsp;
       &nbsp;
+      <label for="showAllBundles">All</label>
+      <input id="showAllBundles" type="checkbox" ng-model="display.showAllBundles">
+      &nbsp;
+      &nbsp;
       &nbsp;
       <select class="input-large" ng-model="display.sortField" id="sortField">
         <option value="Identifier">Sort by ID</option>
@@ -79,8 +83,8 @@
   <table class="table">
     <tbody>
     <tr ng-repeat="(k, v) in bundle track by $index">
-      <td class="property-name">{{k}}</td>
-      <td class="property-value">{{v}}</td>
+      <td class="property-name" ng-bind="k"></td>
+      <td class="property-value" ng-bind="v"></td>
     </tr>
     </tbody>
   </table>

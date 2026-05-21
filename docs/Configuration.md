@@ -1,3 +1,4 @@
+
 ## Environment Variables
 
 Using [Docker](http://docker.io/) containers is increasingly common. We now have a [docker container for running hawtio](https://github.com/fabric8io/hawtio-docker) for example.
@@ -69,7 +70,7 @@ By default the security in hawtio uses these system properties when running in A
     <td>
       hawtio.rolePrincipalClasses
     </td>
-    <td>      
+    <td>
     </td>
     <td>
       Principal fully qualified classname(s). Multiple classes can be separated by a comma.  Leave unset or set to an empty value to disable role checking when hawtio authenticates a user.
@@ -85,6 +86,39 @@ By default the security in hawtio uses these system properties when running in A
     <td>
       Whether to return HTTP status 401 when authentication is enabled, but no credentials has been provided. Returning 401 will cause the browser popup window to prompt for credentails. By default this option is false, returning HTTP status 403 instead.
     </td>
+  </tr>
+  <tr>
+    <td>
+      hawtio.authenticationContainerDiscoveryClasses
+    </td>
+    <td>
+      io.hawt.web.tomcat.TomcatAuthenticationContainerDiscovery
+    </td>
+    <td>
+        List of used AuthenticationContainerDiscovery implementations separated by comma. By default there is just TomcatAuthenticationContainerDiscovery, which is used to authenticate users on Tomcat from tomcat-users.xml file. Feel free to remove it if you want to authenticate users on Tomcat from configured jaas login module or feel free to add more classes of your own.
+    </td>
+  </tr>
+  <tr>
+    <td>
+      hawtio.authenticationContainerTomcatDigestAlgorithm
+    </td>
+    <td>
+      NONE
+    </td>
+    <td>
+      When using the tomcat tomcat-users.xml file, passwords can be hashed instead of plain text.  Use this to specify the digest algorithm; valid values are NONE MD5 SHA SHA-256 SHA-384 SHA-512.
+    </td>
+  </tr>
+  <tr>
+    <td>
+      hawtio.tomcatUserFileLocation
+    </td>
+    <td>
+      conf/tomcat-users.xml
+    </td>
+    <td>
+        Specify an alternative location for the tomcat-users.xml file. eg -Dhawtio.tomcatUserFileLocation=/production/userlocation/
+     </td>
   </tr>
   </tbody>
 </table>
@@ -175,6 +209,17 @@ By default the security in hawtio uses these system properties when running in a
        Whether to return HTTP status 401 when authentication is enabled, but no credentials has been provided. Returning 401 will cause the browser popup window to prompt for credentails. By default this option is false, returning HTTP status 403 instead.
     </td>
   </tr>
+  <tr>
+    <td>
+      hawtio.authenticationContainerDiscoveryClasses
+    </td>
+    <td>
+      io.hawt.web.tomcat.TomcatAuthenticationContainerDiscovery
+    </td>
+    <td>
+        List of used AuthenticationContainerDiscovery implementations separated by comma. By default there is just TomcatAuthenticationContainerDiscovery, which is used to authenticate users on Tomcat from tomcat-users.xml file. Feel free to remove it if you want to authenticate users on Tomcat from configured jaas login module or feel free to add more classes of your own.
+    </td>
+  </tr>
   </tbody>
 </table>
 
@@ -212,6 +257,12 @@ Now the user must be in the manager role to be able to login, which we can setup
     <role rolename="manager"/>
     <user username="scott" password="tiger" roles="tomcat,manager"/>
 
+Note that if you still want to use your own login modules instead of conf/tomcat-users.xml file, you can do it by remove TomcatAuthenticationContainerDiscovery from     
+system properties and point to login.conf file with your login modules configuration. Something like:
+
+    export CATALINA_OPTS='-Dhawtio.authenticationEnabled=true -Dhawtio.authenticationContainerDiscoveryClasses= -Dhawtio.realm=hawtio -Djava.security.auth.login.config=$CATALINA_BASE/conf/login.conf'
+
+Then you can configure jaas in file TOMCAT_HOME/conf/login.conf (Example of file below in jetty section).     
 
 ##### Configuring security in Jetty
 
@@ -233,7 +284,7 @@ Now create a second file in the same directory called login.conf. This is the lo
     };
 
 Next you have to change the hawtio configuration:
-    
+
 <table class="buttonTable table table-striped">
   <thead>
   <tr>
@@ -296,6 +347,10 @@ At last enable the jaas module in jetty. This is done by adding the following li
     # Enable security via jaas, and configure it
     --module=jaas
 
+#### Keycloak integration
+
+Hawtio can now be integrated with [Keycloak](http://www.keycloak.org) for SSO authentication. See details [here](https://github.com/hawtio/hawtio/blob/master/sample-keycloak-integration/README.md) . 
+
 ## Configuration Properties
 
 The following table contains the various configuration settings for the various hawtio plugins.
@@ -312,11 +367,11 @@ The following table contains the various configuration settings for the various 
       <td>hawtio.offline</td>
       <td>Whether to run hawtio in offline mode (default false). When in offline mode, then some plugins is not enabled such as <a href="http://hawt.io/plugins/maven/">Maven</a> and <a href="http://hawt.io/plugins/git/">Git</a>.</td>
     </tr>
-    <tr> 
+    <tr>
       <td>hawtio.dirname</td>
       <td>The directory name for the hawtio home. Is by default <tt>/.hawtio</tt>. This complete home directory for hawtio is the <tt>hawtio.config.dir</tt><tt>hawtio.dirname</tt>, so remember to have leading / in this option. The out of the box options translates as the: <tt>user.home/.hawtio</tt> directory.</td>
     </tr>
-    <tr> 
+    <tr>
       <td>hawtio.config.dir</td>
       <td>The directory on the file system used to keep a copy of the configuration for hawtio; for all user settings, the dashboard configurations, the wiki etc. Typically you will push this configuration to some remote git server (maybe even github itself) so if not specified this directory will be a temporary created directory. However if you are only running one hawtio server then set this somewhere safe and you probably want to back this up!. See also the hawtio.dirname option.</td>
     </tr>
@@ -342,7 +397,15 @@ The following table contains the various configuration settings for the various 
     </tr>
     <tr>
       <td>hawtio.sessionTimeout</td>
-      <td><strong>hawtio 1.2.2</strong> The maximum time interval, in seconds, that the servlet container will keep this session open between client accesses. If this option is not configured, then hawtio uses the default session timeout of the servlet container.</td>
+      <td><strong>hawtio 1.2.2</strong> - The maximum time interval, in seconds, that the servlet container will keep this session open between client accesses. If this option is not configured, then hawtio uses the default session timeout of the servlet container.</td>
+    </tr>
+    <tr>
+      <td>hawtio.activemq.verbose.tree</td>
+      <td><strong>hawtio 1.4.59</strong> - Is default <tt>false</tt> to filter out verbose ActiveMQ details from the tree in hawtio. This ensures situations when ActiveMQ will constantly add/remove same set of mbeans for a client connection because the client is not using pooled connections or using XA transactions without caching the consumer. In situations like these ActiveMQ keeps changing the mbeans which would cause the hawtio web console to trigger an update in the tree, which makes using the web console more sluggish. Therefore this is filtered out by default. This option can be set to <tt>true</tt> to restore old behavior.</td>
+    </tr>
+    <tr>
+      <td>hawtio.proxyWhitelist</td>
+      <td><strong>hawtio 1.5.0</strong> - Comma-separated whitelist for target hosts that the remote JVM connect plugin <code>ProxyServlet</code> can connect to (default <code>localhost, 127.0.0.1</code>). All hosts that are not listed in this whitelist are denied to connect for security reasons. This option can be set to <tt>*</tt> to restore old behavior and whitelist all hosts. Prefixing an element of the list with "r:" allows to define a regexp (example: <code>localhost,r:myservers[0-9]+.mydomain.com</code>)</td>
     </tr>
   </tbody>
 </table>
@@ -358,6 +421,19 @@ If you are using a web container, the easiest way to change the web app configur
 
 Just update the blueprint configuration values in OSGi config admim as you would any OSGi blueprint bundles. On OSGi all the hawtio Java modules use OSGi blueprint.
 
+#### Jolokia configuration
+
+Jolokia agent is deployed automatically with `io.hawt.web.JolokiaConfiguredAgentServlet` that extends Jolokia native `org.jolokia.http.AgentServlet` class, defined in `hawtio-web/WEB-INF/web.xml`.  
+To customize Jolokia Servlet configuration, according to the parameters that it supports and that are defined here:  
+https://jolokia.org/reference/html/agents.html#agent-war-init-params
+
+You have to pass them as java system properties, prefixed with `jolokia.`.
+
+EX.
+
+    -Djolokia.policyLocation=file:///home/fuse/my-access.xml
+
+**NOTE** The parameter `restrictorClass` is already used in `hawtio-web/WEB-INF/web.xml` to implement role-based access control (RBAC) for Jolokia invocations. If you want to use your own Jolokia restrictor, make sure to extend `io.hawt.web.RBACRestrictor` to implement your own restrictor class. Otherwise, part of Hawtio's RBAC functions will be lost.
 
 #### More information
 

@@ -1,10 +1,12 @@
 /// <reference path="camelPlugin.ts"/>
 module Camel {
   _module.controller("Camel.TraceRouteController", ["$scope", "workspace", "jolokia", "localStorage", "tracerStatus", ($scope, workspace:Workspace, jolokia, localStorage, tracerStatus) => {
+    var camelJmxDomain = localStorage['camelJmxDomain'] || "org.apache.camel";
 
     var log:Logging.Logger = Logger.get("CamelTracer");
 
-    $scope.camelMaximumTraceOrDebugBodyLength = Camel.maximumTraceOrDebugBodyLength(localStorage);
+    $scope.workspace = workspace;
+
     $scope.tracing = false;
     $scope.messages = [];
     $scope.graphView = null;
@@ -38,6 +40,9 @@ module Camel {
       log.debug("Clear messages")
       tracerStatus.messages = [];
       $scope.messages = [];
+      if ($scope.row) {
+        $scope.messageDialog.close();
+      }
       Core.$apply($scope);
     };
 
@@ -84,7 +89,7 @@ module Camel {
         tracerStatus.jhandle = null;
       }
 
-      var mbean = getSelectionCamelTraceMBean(workspace);
+      var mbean = getSelectionCamelTraceMBean(workspace, camelJmxDomain);
       if (mbean) {
         $scope.tracing = jolokia.getAttribute(mbean, "Enabled", onSuccess(null));
 
@@ -167,13 +172,16 @@ module Camel {
     }
 
     function setTracing(flag:Boolean) {
-      var mbean = getSelectionCamelTraceMBean(workspace);
+      var mbean = getSelectionCamelTraceMBean(workspace, camelJmxDomain);
       if (mbean) {
         // set max only supported on BacklogTracer
         // (the old fabric tracer does not support max length)
         if (mbean.toString().endsWith("BacklogTracer")) {
-          var max = $scope.camelMaximumTraceOrDebugBodyLength;
+          var max = Camel.maximumTraceOrDebugBodyLength(localStorage);
+          var streams = Camel.traceOrDebugIncludeStreams(localStorage);
           jolokia.setAttribute(mbean, "BodyMaxChars",  max);
+          jolokia.setAttribute(mbean, "BodyIncludeStreams", streams);
+          jolokia.setAttribute(mbean, "BodyIncludeFiles", streams);
         }
         jolokia.setAttribute(mbean, "Enabled", flag, onSuccess(tracingChanged));
       }

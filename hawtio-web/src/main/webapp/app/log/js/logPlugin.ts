@@ -8,7 +8,7 @@ module Log {
 
   var hasMBean = false;
 
-  export var _module = angular.module(pluginName, ['bootstrap', 'ngResource', 'ngGrid', 'datatable', 'hawtioCore']);
+  export var _module = angular.module(pluginName, ['bootstrap', 'ngResource', 'ngGrid', 'ngSanitize', 'datatable', 'hawtioCore']);
 
   _module.config(["$routeProvider", ($routeProvider) => {
     $routeProvider.
@@ -41,7 +41,7 @@ module Log {
       id: "logs",
       content: "Logs",
       title: "View and search the logs of this container",
-      isValid: (workspace:Workspace) => treeContainsLogQueryMBean(workspace) && !(Fabric.hasFabric(workspace) && Insight.hasInsight(workspace) && Insight.hasKibana(workspace)),
+      isValid: (workspace:Workspace) => treeContainsLogQueryMBean(workspace),
       href: () => "#/logs"
     });
 

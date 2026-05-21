@@ -104,7 +104,7 @@ module Fabric {
         // how / hide / add a requirement on new profile
         addProfileRequirementOpen: () => {
           $scope.editRequirements.selectedProfiles.splice(0, $scope.editRequirements.selectedProfiles.length);
-          $scope.editRequirements.excludeProfiles = $scope.activeProfiles.map((p) => { return p.id; });
+          $scope.editRequirements.excludeProfiles = $scope.editRequirements.entity.profileRequirements.map((r) => { return r.profile; });
           $scope.editRequirements.addProfileRequirementShow = true;
         },
 
@@ -274,6 +274,7 @@ module Fabric {
           angular.forEach($scope.requirements.profileRequirements, (profileRequirement) => {
             var id = profileRequirement.profile;
             var min = profileRequirement.minimumInstances;
+            var max = profileRequirement.maximumInstances;
             if (id) {
               var profile = answer.find((p) => (p.id === id));
 
@@ -282,7 +283,7 @@ module Fabric {
                 if (profile) {
                   count = profile['count'];
                 }
-                return Fabric.containerCountBadgeStyle(min, count);
+                return Fabric.containerCountBadgeStyle(min, max, count);
               }
 
               if (profile) {
@@ -379,6 +380,12 @@ module Fabric {
       $scope.containersForProfile = (id) => {
         return $scope.containers.filter((container) => {
           return container.profileIds.some(id);
+        });
+      };
+
+      $scope.containersForProfileAndVersion = (profileId, versionId) => {
+        return $scope.containers.filter((container) => {
+          return container.profileIds.some(profileId) && container.versionId == versionId;
         });
       };
 

@@ -1,20 +1,12 @@
 package io.hawt.web;
 
-import java.util.Arrays;
-import java.util.Enumeration;
-import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.servlet.http.HttpServletRequest;
 
-import io.hawt.system.AuthInfo;
-import io.hawt.system.Authenticator;
-import io.hawt.system.ExtractAuthInfoCallback;
 import io.hawt.util.Strings;
-import org.apache.commons.httpclient.Credentials;
-import org.apache.commons.httpclient.HttpClient;
-import org.apache.commons.httpclient.HttpMethod;
-import org.apache.commons.httpclient.UsernamePasswordCredentials;
-import org.apache.commons.httpclient.auth.AuthScope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,174 +16,125 @@ import org.slf4j.LoggerFactory;
 public class ProxyDetails {
     private static final transient Logger LOG = LoggerFactory.getLogger(ProxyDetails.class);
 
-    private String stringProxyURL;
-    private String hostAndPort;
-    private String scheme = "http";
+    private boolean invalid;
+    private String scheme = DEFAULT_SCHEME;
     private String path = "";
     private String userName;
     private String password;
     private String host;
-    private int port = 80;
+    private String queryString = null;
+    private int port = DEFAULT_PORT;
 
-    public static final String USER_PARAM = "_user";
-    public static final String PWD_PARAM = "_pwd";
+    private static final int DEFAULT_PORT = 80;
+    private static final String DEFAULT_SCHEME = "http";
+    private static final int HTTPS_PORT = 443;
+    private static final String HTTPS_SCHEME = "https";
 
-    private static Set<String> ignoreHeaderNames = new HashSet<String>(Arrays.asList(USER_PARAM, PWD_PARAM, "_url", "url"));
+    private static final Pattern pathInfoPattern = Pattern.compile("^(?:\\/*(?:(?<scheme>[^:]+):\\/\\/?)?(?:(?<username>[^:]+):(?<password>.*)@)?)?(?<host>[^\\/]+)(?:[\\/:](?<port>\\d+)?)(?<path>[^\\?]+).*$");
+
+    private static final Pattern removeIgnoredHeaderNamesPattern = Pattern.compile("(^|(?<=[?&;]))(?:_user|_pwd|_url|url)=.*?($|[&;])");
 
     public ProxyDetails(HttpServletRequest httpServletRequest) {
-        this(httpServletRequest.getPathInfo());
-
-        String authHeader = httpServletRequest.getHeader(Authenticator.HEADER_AUTHORIZATION);
-
-        if (authHeader != null && !authHeader.equals("")) {
-
-            final AuthInfo info = new AuthInfo();
-
-            Authenticator.extractAuthInfo(authHeader, new ExtractAuthInfoCallback() {
-                @Override
-                public void getAuthInfo(String userName, String password) {
-                    info.username = userName;
-                    info.password = password;
-                }
-            });
-
-            userName = info.username;
-            password = info.password;
-        }
+        parsePathInfo(httpServletRequest.getPathInfo());
 
         // lets add the query parameters
-        Enumeration<?> iter = httpServletRequest.getParameterNames();
-        while (iter.hasMoreElements()) {
-            Object next = iter.nextElement();
-            if (next instanceof String) {
-                String name = next.toString();
-                if (!ignoreHeaderNames.contains(name)) {
-                    String[] values = httpServletRequest.getParameterValues(name);
-                    for (String value : values) {
-                        String prefix = "?";
-                        if (stringProxyURL.contains("?")) {
-                            prefix = "&";
-                        }
-                        stringProxyURL += prefix + name + "=" + value;
-                    }
-                }
-            }
+        String reqQueryString = httpServletRequest.getQueryString();
+        if (reqQueryString != null) {
+            queryString = removeIgnoredHeaderNamesPattern.matcher(reqQueryString).replaceAll("");
         }
     }
 
-    public ProxyDetails(String pathInfo) {
-        hostAndPort = pathInfo;
+    public ProxyDetails(String scheme, String path, String userName, String password, String host, String queryString, int port) {
+        this.scheme = scheme;
+        this.path = path;
+        this.userName = userName;
+        this.password = password;
+        this.host = host;
+        this.queryString = queryString;
+        this.port = port;
+    }
 
-        if (hostAndPort == null) {
+    private void parsePathInfo(String pathInfo) {
+        // skip empty path
+        if (Strings.isBlank(pathInfo)) {
+            invalid = true;
             return;
         }
 
-        while (hostAndPort.startsWith("/")) {
-            hostAndPort = hostAndPort.substring(1);
-        }
+        Matcher matcher = pathInfoPattern.matcher(pathInfo);
 
-        // remove user/pwd
-        int idx = hostAndPort.indexOf("@");
-        if (idx > 0) {
-            userName = hostAndPort.substring(0, idx);
-            hostAndPort = hostAndPort.substring(idx + 1);
+        if (matcher.matches()) {
 
-            idx = indexOf(userName, ":", "/");
-            if (idx > 0) {
-                password = userName.substring(idx + 1);
-                userName = userName.substring(0, idx);
-            }
-        }
-        host = hostAndPort;
-        int schemeIdx = indexOf(hostAndPort, "://");
-        if (schemeIdx > 0) {
-            scheme = hostAndPort.substring(0, schemeIdx);
-            hostAndPort = hostAndPort.substring(schemeIdx + 3);
-        } else {
-            // hawtio may report scheme without a double slash so lets handle that 'bug' also
-            schemeIdx = indexOf(hostAndPort, ":/");
-            if (schemeIdx > 0) {
-                scheme = hostAndPort.substring(0, schemeIdx);
-                hostAndPort = hostAndPort.substring(schemeIdx + 2);
-            }
-        }
-        idx = indexOf(hostAndPort, ":", "/");
-        if (idx > 0) {
-            host = hostAndPort.substring(0, idx);
-            String portText = hostAndPort.substring(idx + 1);
-            idx = portText.indexOf("/");
-            if (idx >= 0) {
-                path = portText.substring(idx);
-                portText = portText.substring(0, idx);
+            userName = matcher.group("username");
+            password = matcher.group("password");
+
+            scheme = matcher.group("scheme");
+            if (scheme == null) {
+                scheme = DEFAULT_SCHEME;
             }
 
-            if (Strings.isNotBlank(portText)) {
-                // portText may be a port unless its default
-                try {
-                    port = Integer.parseInt(portText);
-                    hostAndPort = host + ":" + port;
-                } catch (NumberFormatException e) {
-                    port = 80;
-                    // we do not have a port, so path is the portText
-                    path = "/" + portText + path;
-                    hostAndPort = host;
-                }
+            host = matcher.group("host");
+
+            if (matcher.group("port") != null) {
+                port = Integer.parseInt(matcher.group("port"));
             } else {
-                hostAndPort = host;
+                port = (scheme.equalsIgnoreCase(DEFAULT_SCHEME)) ? DEFAULT_PORT : HTTPS_PORT;
+            }
+
+            path = matcher.group("path");
+            if (!path.startsWith("/")) {
+                path = "/" + path;
+            }
+
+            // replace invalid quotes " in path (as remote jolokia is using this proxy which may include " in the uri which the URI parser would fail)
+            if (path.contains("\"")) {
+                path = path.replaceAll("\\\"", "%22");
+            }
+
+            // we do not support query parameters
+
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("Proxying to " + getFullProxyUrl() + " as user: " + userName);
+            }
+        } else {
+            invalid = true;
+        }
+    }
+
+    public boolean isAllowed(Set<String> whitelist) {
+        if (whitelist.contains("*")) {
+            return true;
+        }
+        // host may contain port number! (e.g. "localhost:9000")
+        return whitelist.contains(host.split(":")[0]);
+    }
+
+    public boolean isAllowed(List<Pattern> regexWhitelist) {
+        // host may contain port number! (e.g. "localhost:9000")
+        String hostWithoutPort = host.split(":")[0];
+
+        for (Pattern pattern : regexWhitelist) {
+            if (pattern.matcher(hostWithoutPort).matches()) {
+                return true;
             }
         }
 
-        stringProxyURL = scheme + "://" + hostAndPort + path;
-
-        // we do not support query parameters
-
-        if (LOG.isDebugEnabled()) {
-            LOG.debug("Proxying to " + stringProxyURL + " as user: " + userName);
-        }
+        return false;
     }
 
     @Override
     public String toString() {
         return "ProxyDetails{" +
-                userName + "@" + hostAndPort + "/" + stringProxyURL
+                userName + "@" + getFullProxyUrl()
                 + "}";
     }
 
-    /**
-     * Returns the lowest index of the given list of values
-     */
-    protected int indexOf(String text, String... values) {
-        int answer = -1;
-        for (String value : values) {
-            int idx = text.indexOf(value);
-            if (idx >= 0) {
-                if (answer < 0 || idx < answer) {
-                    answer = idx;
-                }
-            }
+    public String getFullProxyUrl() {
+        if (invalid) {
+            return null;
+        } else {
+            return scheme + "://" + getHostAndPort() + path + (Strings.isBlank(queryString) ? "" : "?" + queryString);
         }
-        return answer;
-    }
-
-    public HttpClient createHttpClient(HttpMethod httpMethodProxyRequest) {
-        HttpClient client = new HttpClient();
-
-        if (userName != null) {
-            //client.getParams().setAuthenticationPreemptive(true);
-            httpMethodProxyRequest.setDoAuthentication(true);
-
-            Credentials defaultcreds = new UsernamePasswordCredentials(userName, password);
-            client.getState().setCredentials(new AuthScope(host, port, AuthScope.ANY_REALM), defaultcreds);
-        }
-        return client;
-    }
-
-    public String getStringProxyURL() {
-        return stringProxyURL;
-    }
-
-    public String getProxyHostAndPort() {
-        return hostAndPort;
     }
 
     public String getProxyPath() {
@@ -206,6 +149,16 @@ public class ProxyDetails {
         return host;
     }
 
+    public String getHostAndPort() {
+        if (scheme.equalsIgnoreCase(DEFAULT_SCHEME) && port == DEFAULT_PORT) {
+            return host;
+        }
+        if (scheme.equalsIgnoreCase(HTTPS_SCHEME) && port == HTTPS_PORT) {
+            return host;
+        }
+        return host + ":" + port;
+    }
+
     public int getPort() {
         return port;
     }
@@ -218,15 +171,11 @@ public class ProxyDetails {
         return password;
     }
 
-    public String getHostAndPort() {
-        return hostAndPort;
-    }
-
     public String getPath() {
         return path;
     }
 
     public boolean isValid() {
-        return hostAndPort != null;
+        return host != null;
     }
 }

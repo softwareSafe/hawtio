@@ -4,11 +4,16 @@
 /// <reference path="./wikiPlugin.ts"/>
 module Wiki {
 
-  _module.controller("Wiki.CamelController", ["$scope", "$location", "$routeParams", "localStorage", "workspace", "wikiRepository", "jolokia", ($scope, $location, $routeParams, localStorage:WindowLocalStorage, workspace:Workspace, wikiRepository:GitWikiRepository, jolokia) => {
+  export var CamelController = _module.controller("Wiki.CamelController", ["$scope", "$location", "$routeParams", "localStorage", "workspace", "wikiRepository", "jolokia", ($scope, $location, $routeParams, localStorage:WindowLocalStorage, workspace:Workspace, wikiRepository:GitWikiRepository, jolokia) => {
     Wiki.initScope($scope, $routeParams, $location);
     Camel.initEndpointChooserScope($scope, $location, localStorage, workspace, jolokia);
+
+    var camelJmxDomain = localStorage['camelJmxDomain'] || "org.apache.camel";
+
     $scope.schema = Camel.getConfiguredCamelModel();
     $scope.modified = false;
+
+    $scope.switchToCanvasView = new UI.Dialog();
 
     $scope.findProfileCamelContext = true;
     $scope.camelSelectionDetails = {
@@ -21,13 +26,13 @@ module Wiki {
     };
 
     $scope.camelSubLevelTabs = [
-      {
+      /*{
         content: '<i class="icon-picture"></i> Canvas',
         title: "Edit the diagram in a draggy droppy way",
         isValid: (workspace:Workspace) => true,
         href: () => Wiki.startLink($scope.branch) + "/camel/canvas/" + $scope.pageId
       },
-      {
+      */{
         content: '<i class=" icon-sitemap"></i> Tree',
         title: "View the routes as a tree",
         isValid: (workspace:Workspace) => true,
@@ -209,7 +214,7 @@ module Wiki {
 
     $scope.save = () => {
       // generate the new XML
-      if ($scope.rootTreeNode) {
+      if ($scope.modified && $scope.rootTreeNode) {
         var xmlNode = Camel.generateXmlFromFolder($scope.rootTreeNode);
         if (xmlNode) {
           var text = Core.xmlNodeToString(xmlNode);
@@ -374,7 +379,7 @@ module Wiki {
         if (treeNode) {
           var node = doc.createElement(key);
           parentFolder = treeNode.data;
-          var addedNode = Camel.addRouteChild(parentFolder, node);
+          var addedNode = Camel.addRouteChild(parentFolder, node, camelJmxDomain);
           if (addedNode) {
             var added = treeNode.addChild(addedNode, beforeNode);
             if (added) {
@@ -428,7 +433,7 @@ module Wiki {
       var text = response.text;
       if (text) {
         // lets remove any dodgy characters so we can use it as a DOM id
-        var tree = Camel.loadCamelTree(text, $scope.pageId);
+        var tree = Camel.loadCamelTree(text, $scope.pageId, camelJmxDomain);
         if (tree) {
           $scope.camelContextTree = tree;
         }
@@ -462,5 +467,18 @@ module Wiki {
        }
        */
     }
+
+    $scope.doSwitchToCanvasView = () => {
+      $location.url(Core.trimLeading((Wiki.startLink($scope.branch) + "/camel/canvas/" + $scope.pageId), '#'));
+    };
+
+    $scope.confirmSwitchToCanvasView = () => {
+      if ($scope.modified) {
+        $scope.switchToCanvasView.open();
+      } else {
+        $scope.doSwitchToCanvasView();
+      }
+    };
+
   }]);
 }

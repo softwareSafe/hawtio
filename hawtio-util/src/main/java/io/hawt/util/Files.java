@@ -17,16 +17,39 @@
  */
 package io.hawt.util;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
 
 /**
  */
 public class Files {
+    private static final transient Logger LOG = LoggerFactory.getLogger(Files.class);
+
     private static final int BUFFER_SIZE = 8192;
+
+    /**
+     * Copy the source {@link File} to the target {@link File}.
+     */
+    public static void copy(File source, File target) throws IOException {
+        if (!source.exists()) {
+            throw new FileNotFoundException("Source file not found:" + source.getAbsolutePath());
+        }
+
+        if (!target.exists() && !target.getParentFile().exists() && !target.getParentFile().mkdirs()) {
+            throw new IOException("Can't create target directory:" + target.getParentFile().getAbsolutePath());
+        }
+        FileInputStream is = new FileInputStream(source);
+        FileOutputStream os = new FileOutputStream(target);
+        IOHelper.copy(is, os);
+    }
+
 
     /**
      * Recursively deletes the given file whether its a file or directory returning the number
@@ -79,8 +102,86 @@ public class Files {
             }
             return bos.toByteArray();
         } finally {
-            Closeables.closeQuitely(fis);
-            Closeables.closeQuitely(bos);
+            Closeables.closeQuietly(fis);
+            Closeables.closeQuietly(bos);
+        }
+    }
+
+    public static String getMimeType(File file) {
+        try {
+            String answer = java.nio.file.Files.probeContentType(file.toPath());
+            if (Strings.isNotBlank(answer)) {
+                return answer;
+            }
+        } catch (Throwable e) {
+            LOG.warn("Could not find mime type of " + file + ". " + e, e);
+        }
+        if (file.isDirectory()) {
+            return "application/zip";
+        }
+        String fileName = file.getName();
+        if (fileName.endsWith(".xml")) {
+            return "application/xml";
+        }
+        if (fileName.endsWith(".wadl")) {
+            return "application/wadl+xml";
+        }
+        if (fileName.endsWith(".wsdl")) {
+            return "application/wsdl+xml";
+        }
+        if (fileName.endsWith(".xsd")) {
+            return "application/xsd+xml";
+        }
+        if (fileName.endsWith(".json")) {
+            return "application/json";
+        }
+        if (fileName.endsWith(".html") || fileName.endsWith(".htm")) {
+            return "application/html";
+        }
+        if (fileName.endsWith(".properties")) {
+            return "text/x-java-properties";
+        }
+        if (fileName.endsWith(".jpg") || fileName.endsWith(".jpeg")) {
+            return "image/jpeg";
+        }
+        if (fileName.endsWith(".png")) {
+            return "image/png";
+        }
+        if (fileName.endsWith(".gif")) {
+            return "image/gif";
+        }
+        if (fileName.endsWith(".svg")) {
+            return "image/svg+xml";
+        }
+        return "text/plain";
+    }
+
+    /**
+     * Throws an exception if the given file or directory does not exist
+     */
+    public static void assertExists(File file) {
+        if (!file.exists()) {
+            throw new IllegalArgumentException(file + " does not exist");
+        }
+    }
+
+    /**
+     * Throws an exception if the given file does not exist
+     */
+    public static void assertFileExists(File file) {
+        assertExists(file);
+        if (!file.isFile()) {
+            throw new IllegalArgumentException(file + " is not a file!");
+        }
+    }
+
+    /**
+     * Throws an exception if the given file does not exist
+     */
+    public static void assertDirectoryExists(File file) {
+        assertExists(file);
+        if (!file.isDirectory()) {
+            throw new IllegalArgumentException(file + " is not a directory!");
         }
     }
 }

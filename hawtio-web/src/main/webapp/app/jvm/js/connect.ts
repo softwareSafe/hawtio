@@ -33,10 +33,9 @@ module JVM {
         path: 'jolokia',
         port: 8181,
         userName: '',
-        password: '',
-        useProxy: !$scope.disableProxy
+        password: ''
       })
-    };
+    }
 
     $scope.forms = {};
 
@@ -103,21 +102,6 @@ module JVM {
         path: <Forms.FormElement> {
           type: "java.lang.String",
           tooltip: "The URL path used to connect to Jolokia on the remote server"
-        },
-        userName: <Forms.FormElement> {
-          type: "java.lang.String",
-          tooltip: "The user name to be used when connecting to Jolokia"
-        },
-        password: <Forms.FormElement> {
-          type: "password",
-          tooltip: "The password to be used when connecting to Jolokia"
-        },
-        useProxy: <Forms.FormElement> {
-          type: "java.lang.Boolean",
-          tooltip: "Whether or not we should use a proxy. See more information in the panel to the left.",
-          "control-attributes": {
-            "ng-hide": "disableProxy"
-          }
         }
       }
     };
@@ -167,11 +151,29 @@ module JVM {
         Core.$apply($scope);
         return;
       }
+      // connect to root by default as we do not want to show welcome page
+      var view = (connectOptions.view || '#/');
+      connectOptions.view = view;
       Core.connectToServer(localStorage, connectOptions);
       $scope.connectionConfigs = Core.loadConnectionMap();
       angular.extend($scope.currentConfig, $scope.connectionConfigs[$scope.lastConnection]);
       Core.$apply($scope);
     };
+
+    var autoconnect = $location.search();
+    if (typeof autoconnect != 'undefined' && typeof autoconnect.name != 'undefined') {
+      var conOpts = Core.createConnectOptions({
+        scheme: ((!autoconnect.scheme) ? 'http' : autoconnect.scheme),
+        host: autoconnect.host,
+        path: autoconnect.path,
+        port: autoconnect.port,
+        userName: autoconnect.userName,
+        password: autoconnect.password,
+        name: autoconnect.name
+      });
+      $scope.gotoServer(conOpts,null,false);
+      window.close();
+    }
 
   }]);
 }

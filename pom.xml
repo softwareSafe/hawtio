@@ -53,180 +53,93 @@
     <context>/hawtio</context>
     <hawtio-config-dir>${basedir}/hawtio-config</hawtio-config-dir>
     <hawtio-config-repo>https://github.com/hawtio/hawtio-config.git</hawtio-config-repo>
-    <maven.compiler.source>1.7</maven.compiler.source>
-    <maven.compiler.target>1.7</maven.compiler.target>
+    <maven.compiler.source>1.8</maven.compiler.source>
+    <maven.compiler.target>1.8</maven.compiler.target>
 
     <webapp-dir>${project.artifactId}-${project.version}</webapp-dir>
     <webapp-outdir>${basedir}/target/${webapp-dir}</webapp-outdir>
     <schema-outdir>${basedir}/src/main/webapp/lib</schema-outdir>
     <appjs-outfile>${webapp-outdir}/app/app.js</appjs-outfile>
 
-    <!-- redhat -->
-    <!-- fabric test version points to a previous release version to break cycle with fabric -->
-    <!-- we disable redhat as that is for jboss-fuse
-    <perfectus-number>379</perfectus-number>
-    <perfectus-previous-number>355</perfectus-previous-number>
-    <perfectus-build>610${perfectus-number}</perfectus-build>
-    <fabric-test-version>1.0.0.redhat-${perfectus-previous-number}</fabric-test-version>
-    <fabric-version>1.0.0.redhat-${perfectus-number}</fabric-version>
-    -->
-
-    <!-- fabric8 -->
+    <!-- fabric8 1.x -->
     <fabric-test-version>${fabric-version}</fabric-test-version>
     <fabric-version>1.2.0.Beta4</fabric-version>
 
-    <activemq-version>5.10.0</activemq-version>
+    <activemq-version>5.14.1</activemq-version>
     <activemq-leveldb-artifactid>activemq-leveldb-store</activemq-leveldb-artifactid>
     <aether-version>1.13.1</aether-version>
-    <apollo-version>99-trunk-SNAPSHOT</apollo-version>
-    <scala-version>2.10.0</scala-version>
     <atmosphere-version>1.0.18</atmosphere-version>
     <blueprint-web-version>1.0.0</blueprint-web-version>
     <build-helper-maven-plugin-version>1.7</build-helper-maven-plugin-version>
-    <camel-version>2.14.0</camel-version>
-    <commons-codec-version>1.6</commons-codec-version>
-    <commons-fileupload-version>1.3.1</commons-fileupload-version>
-    <commons-httpclient-version>3.1</commons-httpclient-version>
+    <camel-version>2.19.3</camel-version>
+    <commons-codec-version>1.10</commons-codec-version>
+    <commons-fileupload-version>1.3.2</commons-fileupload-version>
+    <httpclient-version>4.5.2</httpclient-version>
     <commons-io-version>2.2</commons-io-version>
-    <cxf-version>3.0.1</cxf-version>
+    <commons-logging-version>1.1.3</commons-logging-version>
+    <cxf-version>3.1.6</cxf-version>
     <dozer-version>5.5.1</dozer-version>
-    <exec-maven-plugin-version>1.2.1</exec-maven-plugin-version>
-    <felix.gogo.version>0.10.0</felix.gogo.version>
-    <frontend-maven-plugin-version>0.0.16</frontend-maven-plugin-version>
-    <gitective-version>0.9.9</gitective-version>
+    <exec-maven-plugin-version>1.5.0</exec-maven-plugin-version>
+    <felix.gogo.version>0.16.2</felix.gogo.version>
+    <frontend-maven-plugin-version>0.0.24</frontend-maven-plugin-version>
+    <gitective-version>0.9.22</gitective-version>
 
-    <!-- We are using an old guava to avoid breaking ActiveMQ in the test cases of hawtio-web -->
-    <!--
-        <guava-version>13.0.1</guava-version>
-    -->
-    <guava-version>10.0</guava-version>
-    <hawtio-release-version>1.4.19</hawtio-release-version>
+    <guava-version>21.0</guava-version>
+    <guava14-version>14.0.1</guava14-version>
+    <hawtio-release-version>1.5.1</hawtio-release-version>
     <infinispan-version>5.3.0.Final</infinispan-version>
 <!--
     TODO doesn't yet work - I think the config changed?
     <infinispan-version>6.0.0.Final</infinispan-version>
 -->
 
-    <insight-log4j-version>${fabric-test-version}</insight-log4j-version>
     <!-- make sure to align jackson with fabric8 -->
-    <jackson-version>2.4.1</jackson-version>
-    <javaewah-version>0.5.6</javaewah-version>
+    <jackson-version>2.7.0</jackson-version>
+    <jackson-version-range>[2.5,3)</jackson-version-range>
+
+    <javaewah-version>1.1.6</javaewah-version>
     <!-- make sure to align jaxb with fabric8 -->
     <jaxb-version>2.2.7</jaxb-version>
     <jcraft-version>0.1.49</jcraft-version>
     <jcraft-jzlib-version>1.1.3</jcraft-jzlib-version>
 
-    <!-- TODO lets use Jetty 7.x to avoid servlet 2.5 and 3.0 classpath clashes -->
-<!--
-    <jetty-version>8.1.3.v20120416</jetty-version>
--->
-    <jetty-version>7.6.9.v20130131</jetty-version>
+    <jetty-version>8.1.16.v20140903</jetty-version>
     <jetty-plugin-groupId>org.mortbay.jetty</jetty-plugin-groupId>
-    <jetty-plugin-version>7.6.16.v20140903</jetty-plugin-version>
+    <jetty-plugin-version>${jetty-version}</jetty-plugin-version>
     <jetty-webapp-artifactId>jetty-webapp</jetty-webapp-artifactId>
 
-    <jgit-version>3.0.0.201306101825-r</jgit-version>
-    <jline.version>2.12</jline.version>
-    <jolokia-version>1.2.2</jolokia-version>
+    <jgit-version>4.8.0.201706111038-r</jgit-version>
+    <jline.version>3.2.0</jline.version>
+    <jolokia-version>1.3.7</jolokia-version>
     <junit-version>4.11</junit-version>
-    <karaf-version>2.4.0</karaf-version>
+    <karaf-version>4.1.2</karaf-version>
+    <karaf-version-range>[3.0,5)</karaf-version-range>
     <log4j-version>1.2.17</log4j-version>
     <maven-version>3.0.4</maven-version>
     <maven-antrun-plugin-version>1.7</maven-antrun-plugin-version>
-    <maven-bundle-plugin-version>2.3.7</maven-bundle-plugin-version>
-    <maven-plugin-version>3.2</maven-plugin-version>
+    <maven-bundle-plugin-version>3.0.1</maven-bundle-plugin-version>
+    <maven-plugin-version>3.3</maven-plugin-version>
     <maven-source-plugin-version>2.1.2</maven-source-plugin-version>
     <maven-resources-plugin-version>2.6</maven-resources-plugin-version>
-    <maven-surefire-plugin-version>2.13</maven-surefire-plugin-version>
+    <maven-surefire-plugin-version>2.19.1</maven-surefire-plugin-version>
     <ops4j-pax-web-version>3.0.1</ops4j-pax-web-version>
-    <ops4j-pax-url-version>1.5.2</ops4j-pax-url-version>
-    <osgi-version>4.2.0</osgi-version>
+    <ops4j-pax-url-version>2.4.6</ops4j-pax-url-version>
+    <osgi-version>5.0.0</osgi-version>
     <org-json-version>20070829</org-json-version>
+    <scala-version>2.10.0</scala-version>
     <servlet-api-version>2.5</servlet-api-version>
 
+    <!-- use slf4j-api 1.6.x to be easy compatible with older Karaf/Camel releases -->
     <slf4j-api-version>1.6.6</slf4j-api-version>
-    <slf4j-version>1.6.6</slf4j-version>
+    <slf4j-version>1.7.21</slf4j-version>
 
-    <spring-version>3.2.11.RELEASE</spring-version>
-    <spring-boot-version>1.1.6.RELEASE</spring-boot-version>
-    <xbean-version>3.16</xbean-version>
-    <wagon-version>2.4</wagon-version>
+    <spring-version>4.3.10.RELEASE</spring-version>
+    <spring-boot-version>1.5.6.RELEASE</spring-boot-version>
+    <unsigner-maven-plugin-version>0.2</unsigner-maven-plugin-version>
+    <wagon-version>2.7</wagon-version>
     <war-plugin-version>2.1.1</war-plugin-version>
+    <xbean-version>3.16</xbean-version>
   </properties>
-
-  <repositories>
-    <repository>
-      <id>public.jboss.org</id>
-      <name>JBoss Public Repository</name>
-      <url>http://repository.jboss.org/nexus/content/groups/public</url>
-      <releases>
-        <enabled>true</enabled>
-      </releases>
-      <snapshots>
-        <enabled>false</enabled>
-      </snapshots>
-    </repository>
-    <repository>
-        <id>jboss-fs-public-repository-group</id>
-        <name>JBoss FS Public Repository Group</name>
-        <url>https://repo.fusesource.com/nexus/content/groups/fs-public</url>
-        <layout>default</layout>
-        <releases>
-            <enabled>true</enabled>
-            <updatePolicy>never</updatePolicy>
-        </releases>
-        <snapshots>
-            <enabled>false</enabled>
-        </snapshots>
-    </repository>
-    <repository>
-        <id>jboss.ea</id>
-        <name>JBoss Community Early Access Release Repository</name>
-        <url>https://repo.fusesource.com/nexus/content/groups/ea</url>
-        <snapshots>
-            <enabled>false</enabled>
-        </snapshots>
-        <releases>
-            <enabled>true</enabled>
-        </releases>
-    </repository> 
-  </repositories>
-
-  <pluginRepositories>
-    <pluginRepository>
-      <id>public.jboss.org</id>
-      <name>JBoss Public Repository</name>
-      <url>http://repository.jboss.org/nexus/content/groups/public</url>
-      <snapshots>
-        <enabled>false</enabled>
-      </snapshots>
-      <releases>
-        <enabled>true</enabled>
-      </releases>
-    </pluginRepository>
-    <pluginRepository>
-      <id>fs-public.jboss.org</id>
-      <name>JBoss FuseSource Public Repository</name>
-      <url>https://repository.jboss.org/nexus/content/groups/fs-public</url>
-      <snapshots>
-        <enabled>false</enabled>
-      </snapshots>
-      <releases>
-        <enabled>true</enabled>
-      </releases>
-    </pluginRepository>
-    <pluginRepository>
-      <id>ea.jboss.org</id>
-      <name>JBoss Early Access Repository</name>
-      <url>https://repository.jboss.org/nexus/content/groups/ea</url>
-      <snapshots>
-        <enabled>false</enabled>
-      </snapshots>
-      <releases>
-        <enabled>true</enabled>
-      </releases>
-    </pluginRepository>
-  </pluginRepositories>
 
   <modules>
     <module>hawtio-util</module>
@@ -237,8 +150,9 @@
     <module>hawtio-dozer</module>
     <module>hawtio-git</module>
     <module>hawtio-ide</module>
+    <module>hawtio-insight-log</module>
+    <module>hawtio-insight-log-osgi</module>
     <module>hawtio-junit</module>
-    <module>hawtio-kubernetes</module>
     <module>hawtio-maven-indexer</module>
     <module>hawtio-maven-plugin</module>
     <module>hawtio-json-schema-mbean</module>
@@ -247,12 +161,12 @@
     <module>hawtio-keystore-mbean</module>
     <module>hawtio-plugin-mbean</module>
     <module>example-services</module>
-    <module>hawtio-web</module>
-    <module>hawtio-api-docs</module>
+    <module>hawtio-web</module>   
     <module>hawtio-base</module>
     <module>hawtio-default</module>
     <module>hawtio-default-offline</module>
     <module>hawtio-no-slf4j</module>
+    <module>hawtio-wildfly</module>
     <module>hawtio-embedded</module>
     <module>hawtio-app</module>
     <module>hawtio-osgi-jmx</module>
@@ -261,6 +175,7 @@
     <module>sample</module>
     <module>hawtio-springboot</module>
     <module>hawtio-sample-springboot</module>
+    <module>hawtio-sample-springboot-authentication</module>
     <module>hawtio-karaf-terminal</module>
     <module>hawtio-karaf-git</module>
     <!-- TODO - a bit broken at the moment
@@ -270,6 +185,11 @@
     <module>hawtio-redhat-amq-branding</module>
     <module>hawtio-fabric8-branding</module>
     <module>hawtio-karaf</module>
+    <!-- Broken at the moment on some computers.
+	<module>hawtio-custom-app</module>
+    -->
+    <!-- TODO - a bit broken at the moment, well on on some computers -->
+    <module>hawtio-api-docs</module>
   </modules>
 
   <build>
@@ -391,20 +311,6 @@
         </configuration>
       </plugin>
 
-      <!-- plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-javadoc-plugin</artifactId>
-        <version>2.8</version>
-        <executions>
-          <execution>
-            <id>attach-javadocs</id>
-            <goals>
-              <goal>jar</goal>
-            </goals>
-          </execution>
-        </executions>
-      </plugin -->
-
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
@@ -431,35 +337,6 @@
 
   <profiles>
 
-    <profile>
-      <id>doclint-java8-disable</id>
-      <activation>
-        <jdk>[1.8,</jdk>
-      </activation>
-
-      <build>
-        <plugins>
-          <plugin>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-javadoc-plugin</artifactId>
-            <configuration>
-              <additionalparam>-Xdoclint:none</additionalparam>
-            </configuration>
-          </plugin>
-        </plugins>
-      </build>
-    </profile>
-
-    <profile>
-      <id>fuse60</id>
-      <properties>
-        <perfectus-number>024</perfectus-number>
-        <perfectus-build>redhat-60${perfectus-number}</perfectus-build>
-      </properties>
-      <repositories>
-      </repositories>
-    </profile>
-
     <!-- watcher profile is needed to break build cycle with fabric -->
     <profile>
       <id>watcher</id>
@@ -480,61 +357,18 @@
     <profile>
       <id>amqSnapshot</id>
       <properties>
-        <activemq-version>5.11-SNAPSHOT</activemq-version>
+        <activemq-version>5.13-SNAPSHOT</activemq-version>
         <activemq-leveldb-artifactid>activemq-leveldb-store</activemq-leveldb-artifactid>
       </properties>
-
-      <repositories>
-<!--
-        <repository>
-          <id>fusesource-snapshots</id>
-          <name>fusesource-snapshots</name>
-          <url>http://repo.fusesource.com/nexus/content/groups/public-snapshots</url>
-          <snapshots>
-            <enabled>true</enabled>
-          </snapshots>
-          <releases>
-            <enabled>false</enabled>
-          </releases>
-        </repository>
--->
-      </repositories>
     </profile>
 
     <profile>
       <id>camelSnapshot</id>
       <properties>
-        <camel-version>2.15-SNAPSHOT</camel-version>
-      </properties>
-      <repositories>
-      </repositories>
-    </profile>
-
-
-    <profile>
-      <id>snapshot</id>
-      <properties>
-        <activemq-version>5.11-SNAPSHOT</activemq-version>
-        <activemq-leveldb-artifactid>activemq-leveldb-store</activemq-leveldb-artifactid>
-        <camel-version>2.15-SNAPSHOT</camel-version>
-        <fabric-version>99-master-SNAPSHOT</fabric-version>
+        <camel-version>2.17-SNAPSHOT</camel-version>
       </properties>
 
-      <repositories>
-        <repository>
-          <id>fusesource-snapshots</id>
-          <name>fusesource-snapshots</name>
-          <url>http://repo.fusesource.com/nexus/content/groups/public-snapshots</url>
-          <snapshots>
-            <enabled>true</enabled>
-          </snapshots>
-          <releases>
-            <enabled>false</enabled>
-          </releases>
-        </repository>
-      </repositories>
     </profile>
-
 
     <profile>
       <id>jetty9</id>
@@ -629,6 +463,7 @@
             <artifactId>maven-javadoc-plugin</artifactId>
             <configuration>
               <encoding>${project.build.sourceEncoding}</encoding>
+              <additionalparam>-Xdoclint:none</additionalparam>
             </configuration>
             <executions>
               <execution>
@@ -704,12 +539,12 @@
       </build>
     </profile>
 
-      <profile>
-          <id>apidocs</id>
-          <modules>
-              <module>hawtio-api-docs</module>
-          </modules>
-      </profile>
+    <profile>
+      <id>apidocs</id>
+      <modules>
+        <module>hawtio-api-docs</module>
+      </modules>
+    </profile>
 
   </profiles>
 </project>

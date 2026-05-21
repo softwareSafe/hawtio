@@ -10,13 +10,13 @@ module WikiDrop {
       replace: true,
       scope: {
         branch: '@',
-        path: '@'
+        path: '@',
+        unzip: '@'
       },
       templateUrl: WikiDrop.templatePath + "deploy.html",
-      controller: ["$scope", "$element", "FileUploader", "jolokiaUrl", "$templateCache", "jolokia", "userDetails", ($scope, $element, FileUploader:any, jolokiaUrl, $templateCache, jolokia, userDetails:Core.UserDetails) => {
+      controller: ["$scope", "$element", "FileUploader", "jolokiaUrl", "$templateCache", "$route", "$timeout", "jolokia", "userDetails", ($scope, $element, FileUploader:any, jolokiaUrl, $templateCache, $route, $timeout, jolokia, userDetails:Core.UserDetails) => {
 
         $scope.artifactTemplate = '';
-
 
         function updateURL() {
           var uploadURI = Wiki.gitRestURL($scope.branch, $scope.path);
@@ -53,7 +53,10 @@ module WikiDrop {
             }
             //item.url = UrlHelpers.join(uploadURI, item.file.name);
             item.url = uploadURI;
-            log.info("Loading files to " + uploadURI);
+            if ($scope.unzip === false || $scope.unzip === "false") {
+              item.url += "?unzip=false"
+            }
+            log.info("Uploading files to " + uploadURI);
             log.debug('onBeforeUploadItem', item);
           };
           uploader.onProgressItem = function (fileItem, progress) {
@@ -77,6 +80,11 @@ module WikiDrop {
           uploader.onCompleteAll = function () {
             log.debug('onCompleteAll');
             uploader.clearQueue();
+            $timeout(() => {
+              log.info("Completed all uploads. Lets force a reload");
+              $route.reload();
+              Core.$apply($scope);
+            }, 200);
           };
 
           log.debug('uploader', uploader);

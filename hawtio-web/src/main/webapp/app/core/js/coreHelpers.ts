@@ -1,14 +1,17 @@
 /// <reference path="../../baseHelpers.ts"/>
 /// <reference path="../../helpers/js/controllerHelpers.ts"/>
-/// <reference path="coreInterfaces.ts"/>
-/// <reference path="./tasks.ts"/>
-/// <reference path="./workspace.ts"/>
-/// <reference path="./folder.ts"/>
 /// <reference path="../../ui/js/colors.ts"/>
-/// <reference path="../../jmx/js/lazyLoaders.ts"/>
+/// <reference path="coreInterfaces.ts"/>
+/// <reference path="folder.ts"/>
+/// <reference path="tasks.ts"/>
+/// <reference path="workspace.ts"/>
 
 module Core {
+
   export var log:Logging.Logger = Logger.get("Core");
+
+  export var lazyLoaders = {};
+
 }
 
 var numberTypeNames = {
@@ -44,7 +47,7 @@ function lineCount(value): number {
   return rows;
 }
 
-function safeNull(value:any):string {
+function safeNull(value: any): any {
   if (typeof value === 'boolean') {
     return value;
   } else if (typeof value === 'number') {
@@ -66,6 +69,8 @@ function safeNullAsString(value:any, type:string):string {
     return "" + value;
   } else if (typeof value === 'string') {
     // its a string
+    if (value.indexOf('IllegalStateException: Broker is not yet started') >= 0)
+      value = "<em>Broker is not yet started</em>";
     return "" + value;
   } else if (type === 'javax.management.openmbean.CompositeData' || type === '[Ljavax.management.openmbean.CompositeData;' || type === 'java.util.Map') {
     // composite data or composite data array, we just display as json
@@ -166,7 +171,7 @@ function closeHandle($scope, jolokia) {
  * @param {Object} Options object to pass on to Jolokia request
  * @return {Object} initialized options object
  */
-function onSuccess(fn, options = {}) {
+function onSuccess(fn, options: any = {}) {
   options['mimeType'] = 'application/json';
   if (angular.isDefined(fn)) {
     options['success'] = fn;
@@ -202,16 +207,26 @@ function isNumberTypeName(typeName):boolean {
   return false;
 }
 
-function encodeMBeanPath(mbean) {
-  return mbean.replace(/\//g, '!/').replace(':', '/').escapeURL();
+/**
+ * Escapes the mbean for Jolokia GET requests.
+ * See: http://www.jolokia.org/reference/html/protocol.html#escape-rules
+ *
+ * @param {string} mbean the mbean
+ * @returns {string}
+ */
+function escapeMBean(mbean: string): string {
+  return encodeURI(mbean.replace(/\//g, '!/'));
 }
 
-function escapeMBeanPath(mbean) {
+/**
+ * Escapes the mbean as a path for Jolokia POST "list" requests.
+ * See: https://jolokia.org/reference/html/protocol.html#list
+ *
+ * @param {string} mbean the mbean
+ * @returns {string}
+ */
+function escapeMBeanPath(mbean: string): string {
   return mbean.replace(/\//g, '!/').replace(':', '/');
-}
-
-function encodeMBean(mbean) {
-  return mbean.replace(/\//g, '!/').escapeURL();
 }
 
 function escapeDots(text:string) {
@@ -311,6 +326,30 @@ module Core {
     Core.preLogoutTasks.execute();
   }
 
+  export function executePostLogoutTasks(onComplete: () => void) {
+    log.debug("Executing post logout tasks");
+    Core.postLogoutTasks.onComplete(onComplete);
+    Core.postLogoutTasks.execute();
+  }
+
+  /**
+   * Queries available server-side MBean to check if can call optimized jolokia.list() operation
+   * @param jolokia
+   * @param jolokiaStatus
+   */
+  export function checkJolokiaOptimization(jolokia, jolokiaStatus) {
+    var response = jolokia.request({
+      type: 'list',
+      path:  escapeMBeanPath(jolokiaStatus.listMBean)
+    }, {});
+    if (response && response.status == 200 && response.value && angular.isObject(response.value['op'])) {
+      jolokiaStatus.listMethod = LIST_WITH_RBAC;
+    } else {
+      // we could get 403 error, mark the method as special case, equal in practice with LIST_GENERAL
+      jolokiaStatus.listMethod = LIST_CANT_DETERMINE;
+    }
+  }
+
   /**
    * log out the current user
    * @for Core
@@ -326,7 +365,7 @@ module Core {
    */
   export function logout(jolokiaUrl,
                   userDetails,
-                  localStorage:WindowLocalStorage,
+                  localStorage:Storage,
                   $scope,
                   successCB: () => void = null,
                   errorCB: () => void = null) {
@@ -338,41 +377,71 @@ module Core {
         $.ajax(url, {
           type: "POST",
           success: () => {
-            userDetails.username = null;
-            userDetails.password = null;
-            userDetails.loginDetails = null;
-            userDetails.rememberMe = false;
-            delete localStorage['userDetails'];
-            if (successCB && angular.isFunction(successCB)) {
-              successCB();
+
+            if (localStorage['jvmConnect'] && localStorage['jvmConnect'] != "undefined") {
+              var jvmConnect = angular.fromJson(localStorage['jvmConnect'])
+              _.each(jvmConnect, function(value) {
+                delete value['userName'];
+                delete value['password'];
+              });
+              localStorage.setItem('jvmConnect', angular.toJson(jvmConnect));
             }
-            Core.$apply($scope);
+            localStorage.removeItem('activemqUserName');
+            localStorage.removeItem('activemqPassword');
+
+            Core.executePostLogoutTasks(() => {
+              log.debug("Executing logout callback after successfully executed postLogoutTasks");
+              userDetails.username = null;
+              userDetails.password = null;
+              userDetails.loginDetails = null;
+              userDetails.rememberMe = false;
+              userDetails.remoteJolokiaUserDetails = null;
+              delete localStorage['userDetails'];
+              if (successCB && angular.isFunction(successCB)) {
+                successCB();
+              }
+              Core.$apply($scope);
+            });
           },
           error: (xhr, textStatus, error) => {
-            userDetails.username = null;
-            userDetails.password = null;
-            userDetails.loginDetails = null;
-            userDetails.rememberMe = false;
-            delete localStorage['userDetails'];
-            // TODO, more feedback
-            switch (xhr.status) {
-              case 401:
-                log.debug('Failed to log out, ', error);
-                break;
-              case 403:
-                log.debug('Failed to log out, ', error);
-                break;
-              case 0:
-                // this may happen during onbeforeunload -> logout, when XHR is cancelled
-                break;
-              default:
-                log.debug('Failed to log out, ', error);
-                break;
+            if (localStorage['jvmConnect'] && localStorage['jvmConnect'] != "undefined") {
+              var jvmConnect = angular.fromJson(localStorage['jvmConnect'])
+              _.each(jvmConnect, function(value) {
+                delete value['userName'];
+                delete value['password'];
+              });
+              localStorage.setItem('jvmConnect', angular.toJson(jvmConnect));
             }
-            if (errorCB && angular.isFunction(errorCB)) {
-              errorCB();
-            }
-            Core.$apply($scope);
+            localStorage.removeItem('activemqUserName');
+            localStorage.removeItem('activemqPassword');
+
+            Core.executePostLogoutTasks(() => {
+              userDetails.username = null;
+              userDetails.password = null;
+              userDetails.loginDetails = null;
+              userDetails.rememberMe = false;
+              userDetails.remoteJolokiaUserDetails = null;
+              delete localStorage['userDetails'];
+              // TODO, more feedback
+              switch (xhr.status) {
+                case 401:
+                  log.debug('Failed to log out, ', error);
+                  break;
+                case 403:
+                  log.debug('Failed to log out, ', error);
+                  break;
+                case 0:
+                  // this may happen during onbeforeunload -> logout, when XHR is cancelled
+                  break;
+                default:
+                  log.debug('Failed to log out, ', error);
+                  break;
+              }
+              if (errorCB && angular.isFunction(errorCB)) {
+                errorCB();
+              }
+              Core.$apply($scope);
+            });
           }
         });
       });
@@ -416,10 +485,12 @@ module Core {
   export function hashToString(hash) {
     var keyValuePairs:string[] = [];
     angular.forEach(hash, function (value, key) {
-      keyValuePairs.push(key + "=" + value);
+      // some values (like camel ObjectNames for endpoints) may contain '?' and '='
+      // let's encode it here as URI component, not at the end as URI
+      keyValuePairs.push(key + "=" + encodeURIComponent(value));
     });
     var params = keyValuePairs.join("&");
-    return encodeURI(params);
+    return params;
   }
 
   /**
@@ -617,6 +688,11 @@ module Core {
    * @param {Function} callback
    */
   export function register(jolokia:Jolokia.IJolokia, scope, arguments: any, callback) {
+    if (scope.$$destroyed) {
+      // fail fast
+      return;
+    }
+
     /*
     if (scope && !Core.isBlank(scope.name)) {
       Core.log.debug("Calling register from scope: ", scope.name);
@@ -728,30 +804,27 @@ module Core {
    * The default error handler which logs errors either using debug or log level logging based on the silent setting
    * @param response the response from a jolokia request
    */
-  export function defaultJolokiaErrorHandler (response, options = {}) {
-    //alert("Jolokia request failed: " + response.error);
+  export function defaultJolokiaErrorHandler(response, options: any = {}): void {
+    var operation = Core.pathGet(response, ['request', 'operation']) || "unknown";
+    var silent = options['silent'];
     var stacktrace = response.stacktrace;
-    if (stacktrace) {
-      var silent = options['silent'];
-      if (!silent) {
-        var operation = Core.pathGet(response, ['request', 'operation']) || "unknown";
-        if (stacktrace.indexOf("javax.management.InstanceNotFoundException") >= 0 ||
-          stacktrace.indexOf("javax.management.AttributeNotFoundException") >= 0 ||
-          stacktrace.indexOf("java.lang.IllegalArgumentException: No operation") >= 0) {
-          // ignore these errors as they can happen on timing issues
-          // such as its been removed
-          // or if we run against older containers
-          Core.log.debug("Operation ", operation, " failed due to: ", response['error']);
-          Core.log.debug("Stack trace: ", Logger.formatStackTraceString(response['stacktrace']));
-        } else {
-          Core.log.warn("Operation ", operation, " failed due to: ", response['error']);
-          Core.log.info("Stack trace: ", Logger.formatStackTraceString(response['stacktrace']));
-        }
-      } else {
-        Core.log.debug("Operation ", operation, " failed due to: ", response['error']);
-        Core.log.debug("Stack trace: ", Logger.formatStackTraceString(response['stacktrace']));
-      }
+    if (silent || isIgnorableException(response)) {
+      Core.log.debug("Operation ", operation, " failed due to: ", response['error']);
+    } else {
+      Core.log.warn("Operation ", operation, " failed due to: ", response['error']);
     }
+  }
+
+  /**
+   * Checks if it's an error that can happen on timing issues such as its been removed or if we run against older containers
+   * @param {Object} response the error response from a jolokia request
+   */
+  export function isIgnorableException(response: { error: string; stacktrace: string }): boolean {
+    var isNotFound = target =>
+      target.indexOf("InstanceNotFoundException") >= 0
+      || target.indexOf("AttributeNotFoundException") >= 0
+      || target.indexOf("IllegalArgumentException: No operation") >= 0;
+    return (response.stacktrace && isNotFound(response.stacktrace)) || (response.error && isNotFound(response.error));
   }
 
   /**
@@ -762,7 +835,6 @@ module Core {
     if (stacktrace) {
       var operation = Core.pathGet(response, ['request', 'operation']) || "unknown";
       Core.log.info("Operation ", operation, " failed due to: ", response['error']);
-      Core.log.info("Stack trace: ", Logger.formatStackTraceString(response['stacktrace']));
     }
   }
 
@@ -1174,6 +1246,9 @@ module Core {
       parts = url.split(host);
     }
 
+    // make sure we use port as a number
+    var portNum = Core.parseIntValue(port);
+
     var path = parts[1];
     if (path && path.startsWith('/')) {
       path = path.slice(1, path.length);
@@ -1184,7 +1259,7 @@ module Core {
     return {
       scheme: scheme,
       host: host,
-      port: port,
+      port: portNum,
       path: path
     }
   }
@@ -1228,11 +1303,18 @@ module Core {
     return connectUrl;
   }
 
+  export function checkInjectorLoaded() {
+    // TODO sometimes the injector is not yet initialised; so lets try initialise it here just in case
+    if (!Core.injector) {
+      Core.injector = angular.element(document.documentElement).injector();
+    }
+  }
+
   export function getRecentConnections(localStorage) {
     if (Core.isBlank(localStorage['recentConnections'])) {
       Core.clearConnections();
     }
-    return angular.fromJson(localStorage['recentConnections']);    
+    return angular.fromJson(localStorage['recentConnections']);
   }
 
   export function addRecentConnection(localStorage, name) {
@@ -1276,11 +1358,24 @@ module Core {
     url = url.replace(/&/, "?");
     var newWindow = $window.open(url);
     newWindow['con'] = options.name;
-    newWindow['userDetails'] = {
+    $window['passUserDetails'] = {
       username: options.userName,
       password: options.password,
       loginDetails: {}
     };
+    putKeycloakToken(newWindow);
+  }
+
+  // Put info about keycloak access token to new window, so keycloak is initialized from here without need to go again through keycloak login flow
+  function putKeycloakToken(newWindow) {
+    var keycloakContext: KeycloakContext = <Core.KeycloakContext> Core.injector.get('keycloakContext');
+    if (keycloakContext.enabled) {
+      var tokenInfo = {
+        token: keycloakContext.keycloak.token,
+        refreshToken: keycloakContext.keycloak.refreshToken
+      };
+      newWindow['keycloakToken'] = tokenInfo;
+    }
   }
 
   /**
@@ -1473,13 +1568,15 @@ module Core {
    * @param localStorage
    * @return {Core.Workspace|Workspace}
    */
-  export function createRemoteWorkspace(remoteJolokia, $location, localStorage, $rootScope = null, $compile = null, $templateCache = null, userDetails = null) {
+  export function createRemoteWorkspace(remoteJolokia, remoteJolokiaStatus, $location, localStorage, $rootScope = null, $compile = null, $templateCache = null, userDetails = null) {
     // lets create a child workspace object for the remote container
     var jolokiaStatus = {
-      xhr: null
+      xhr: null,
+      listMethod: remoteJolokiaStatus.listMethod,
+      listMBean: remoteJolokiaStatus.listMBean
     };
     // disable reload notifications
-    var jmxTreeLazyLoadRegistry = Jmx.lazyLoaders;
+    var jmxTreeLazyLoadRegistry = Core.lazyLoaders;
     var profileWorkspace = new Workspace(remoteJolokia, jolokiaStatus, jmxTreeLazyLoadRegistry, $location, $compile, $templateCache, localStorage, $rootScope, userDetails);
 
     log.info("Loading the profile using jolokia: " + remoteJolokia);

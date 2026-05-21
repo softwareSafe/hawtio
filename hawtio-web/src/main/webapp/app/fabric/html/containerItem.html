@@ -29,7 +29,7 @@
       <div>
         <span class="contained c-wide"
               title="{{container.id}} / {{container.versionId}}">
-          <a ng-click="showContainer(container)">{{container.id}}</a>
+          <a ng-click="showContainer(container)">{{container.id}}</a> <span ng-show="deletePending[container.id]">(delete pending)</span>
         </span>
         <span>
           <a class="clickable"
@@ -39,7 +39,7 @@
              title="Open a new window and connect to this container">
             <i class="icon-signin"></i>
           </a>
-        <span>
+        </span>
       </div>
 
     </div>

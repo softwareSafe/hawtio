@@ -350,7 +350,7 @@ div#main div ul.nav {
   text-shadow: 0 1px 0 #FFFFFF;
 }
 
-div#main div ul.nav li.active a {
+div#main div ul.nav li.active a, div#main div ul.nav li.active span.a {
   border: 1px;
   border-radius: 2px;
   background-color: #E5E5E5;
@@ -358,7 +358,7 @@ div#main div ul.nav li.active a {
   text-shadow: 0 1px 0 #FFFFFF;
 }
 
-div#main div ul.nav li.active a:hover {
+div#main div ul.nav li.active a:hover, div#main div ul.nav li.active span.a:hover {
   border: 1px;
   border-radius: 2px;
   background-color: #E5E5E5;
@@ -366,12 +366,17 @@ div#main div ul.nav li.active a:hover {
   text-shadow: 0 1px 0 #FFFFFF;
 }
 
-div#main div ul.nav li a {
+div#main div ul.nav li a, div#main div ul.nav li span.a {
   border: 1px;
   border-radius: 2px;
   background: inherit;
   color: #777777;
   text-shadow: 0 1px 0 #FFFFFF;
+}
+
+div#main div ul.nav li div.separator {
+  padding: 6px 12px;
+  line-height: 20px;
 }
 
 div#main div ul.nav li a:hover {
@@ -646,12 +651,12 @@ div.hawtio-form-tabs ul.nav-tabs li.active a {
 }
 
 .color-picker div table tr td div {
-  border: 1px solid rgba(0, 0, 0, 0);
+  border: 3px solid rgba(0, 0, 0, 0);
   border-radius: 4px;
   box-shadow: 0 1px 10px rgba(0, 0, 0, 0.1);
 }
 
-.color-picker div table tr td div.selected {
+.color-picker div table tr td div.color-picker-selected {
   border-color: #474747;
 }
 
@@ -1236,7 +1241,7 @@ strong.new,
   color: #53595f;
 }
 
-.hawtio-dropdown > ul > li:hover {
+.hawtio-dropdown > ul > li.item:hover {
   text-decoration: none;
   color: #ffffff;
   background-color: #0081c2;
@@ -1650,6 +1655,7 @@ a:hover {
 
 #main-nav .main-nav-upper .nav li.dropdown .dropdown-menu li:hover a {
   border: none;
+  color: white;
 }
 
 #main-nav .navbar-inner.main-nav-upper .nav li.active a {
@@ -1682,10 +1688,10 @@ a:hover {
 }
 
 #main.container-fluid div .nav li {
-  margin-bottom: 0px;
-  margin-top: 0px;
-  padding-left: 20px;
-  padding-right: 20px;
+  margin-bottom: 0;
+  margin-top: 0;
+  padding-left: 0;
+  padding-right: 0;
 }
 
 #main.container-fluid div .nav li a {
@@ -1694,16 +1700,27 @@ a:hover {
   color: #4d5258;
   border-radius: 0;
   border: 1px solid inherit;
-  padding-left: 0px;
-  padding-right: 0px;
-  padding-top: 6px;
-  padding-bottom: 5px;
+  padding: 6px 20px 5px 20px;
 }
 
 #main.container-fluid div .nav li a:hover {
   border-radius: 0;
   padding-top: 6px;
   padding-bottom: 5px;
+}
+
+#main.container-fluid div .nav li.overflow a:hover  {
+  background-image: none;
+  background-color: #0081c2;
+  color: #4d5258
+}
+
+div#main div ul.nav li a:hover[disabled] {
+  border: 1px;
+  border-radius: 2px;
+  background: inherit;
+  color: #4d5258;
+  cursor: default;
 }
 
 #main.container-fluid div .nav li.active a {
@@ -1783,6 +1800,7 @@ div[ng-controller='Core.LoginController']:after {
   /* with no app title */
   /* left: 183px; */
   left: 45px;
+  width: 700px;
 }
 
 .login-logo span {
@@ -2037,7 +2055,7 @@ li.dropdown.open > a.dropdown-toggle {
 }
 
 .dropdown-menu > li > a {
-  background: inherit !important;
+  background: inherit;
   text-shadow: none;
   line-height: 22px;
   font-size: 11px;
@@ -2085,7 +2103,7 @@ li.dropdown.open > a.dropdown-toggle {
 }
 
 .dropdown-menu > li:hover > a {
-  color: #ffffff !important;
+  color: white !important;
   text-shadow: 0px 0px 1px white;
 }
 
@@ -2356,6 +2374,9 @@ div[ng-controller="Log.LogController"] .logbar .logbar-container {
   border-top: 1px solid #d4d4d4;
   border-bottom: 1px solid #d4d4d4;
   background-image: linear-gradient(to bottom, #fff, #e5e5e5);
+}
+.dropdown.perspective-selector .dropdown-menu li.clear-recent {
+  border-top: 1px dashed #d4d4d4;
 }
 
 ng-include > .nav.nav-tabs {

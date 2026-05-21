@@ -1,8 +1,8 @@
 {
   "name": "hawtio",
-  "version": "1.5.0",
-  "homepage": "http://hawt.io",
+  "version": "1.5.4",
   "description": "The hawtio management console",
+  "homepage": "http://hawt.io",
   "main": "src/main/webapp/app/app.js",
   "moduleType": [
     "node"
@@ -21,13 +21,11 @@
     "tests"
   ],
   "dependencies": {
-    "jquery": "1.8.2",
     "js-logger": "~0.9.14",
     "bootstrap": "2.2.1",
     "d3": "3.0.0",
-    "Font-Awesome": "3.2.1"
-  },
-  "resolutions": {
-    "js-logger": "~0.9.14"
+    "Font-Awesome": "3.2.1",
+    "elastic.js": "1.1.1",
+    "underscore": "1.7.0"
   }
 }

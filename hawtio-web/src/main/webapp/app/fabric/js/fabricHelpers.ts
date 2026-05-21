@@ -256,8 +256,8 @@ module Fabric {
         return;
       }
       var userDetails = <Core.UserDetails> Core.injector.get('userDetails');
-      $scope.connect.userName = userDetails.username;
-      $scope.connect.password = userDetails.password;
+      $scope.connect.userName = <any>(userDetails.remoteJolokiaUserDetails && userDetails.remoteJolokiaUserDetails.username ? userDetails.remoteJolokiaUserDetails.username : userDetails.username);
+      $scope.connect.password = <any>(userDetails.remoteJolokiaUserDetails && userDetails.remoteJolokiaUserDetails.password ? userDetails.remoteJolokiaUserDetails.password : userDetails.password);
       $scope.connect.container = container;
       $scope.connect.view = view || "#/openlogs";
 
@@ -269,20 +269,42 @@ module Fabric {
       }
     };
 
+    // ids of containers being deleted, to prevent from issuing delete call more than once before we get any response
+    // this "protection" is only $scope based
+    $scope.deletePending = {};
+
+    $scope.deleteContainer = () => {
+      if ($scope.selectedContainers.all((c) => { return !$scope.deletePending[c.id]; })) {
+        $scope.confirmDeleteDialog.open();
+      }
+    };
+
+    // is it possible to delete selected containers? no, if deletion of container didn't complete
+    $scope.mayDelete = () => {
+      return $scope.selectedContainers.length > 0 && $scope.selectedContainers.all((c) =>
+          { return !$scope.deletePending[c.id] && !(c.root && c.ensembleServer)});
+    };
+
     $scope.confirmDeleteDialog = {
       dialog: new UI.Dialog(),
       onOk: () => {
         $scope.confirmDeleteDialog.dialog.close();
         if (angular.isDefined($scope.containerId)) {
+          $scope.deletePending[$scope.containerId] = true;
           // avoid any nasty errors that the container doesn't existing anymore
           Core.unregister(jolokia, $scope);
           $location.path('/fabric/containers');
 
-          ContainerHelpers.doDeleteContainer($scope, jolokia, $scope.containerId);
+          ContainerHelpers.doDeleteContainer($scope, jolokia, $scope.containerId, () => {
+            delete $scope.deletePending[$scope.containerId];
+          });
 
         } else if (angular.isDefined($scope.selectedContainers)) {
           $scope.selectedContainers.each((c) => {
-            ContainerHelpers.doDeleteContainer($scope, jolokia, c.id);
+            $scope.deletePending[c.id] = true;
+            ContainerHelpers.doDeleteContainer($scope, jolokia, c.id, () => {
+              delete $scope.deletePending[c.id];
+            });
           });
         } else {
           // bail...
@@ -322,6 +344,7 @@ module Fabric {
         Core.notification('success', "Initiated container migration to version <strong>" + version + "</strong>, changes make take some time to complete");
         Core.$apply($scope);
       }, (response) => {
+        Core.notification('error', 'Failed to migrate container ' + response.error);
         log.error("Failed to migrate containers due to ", response.error);
         log.info("Stack trace: ", response.stacktrace);
         Core.$apply($scope);
@@ -433,18 +456,22 @@ module Fabric {
    * Returns the CSS style for the number of containers badge
    * @method containerCountBadgeStyle
    * @param {Number} min
+   * @param {Number} max
    * @param {number} count
    * @return {string}
    */
-  export function containerCountBadgeStyle(min, count) {
-    if (min) {
-      if (!count) {
-        return "badge-important";
-      } else {
-        return min <= count ? "badge-success" : "badge-warning";
-      }
+  export function containerCountBadgeStyle(min, max, count) {
+    if (!max || max == -1) {
+      max = Number.MAX_VALUE;
     }
-    return "";
+    if (!min) {
+      min = 0;
+    }
+    if (!count) {
+      return "badge-important";
+    } else {
+      return min <= count && count <= max ? "badge-success" : "badge-warning";
+    }
   }
 
   export function gotoProfile(workspace, jolokia, localStorage, $location, versionId, profile:any) {
@@ -516,6 +543,15 @@ module Fabric {
         } catch (e) {
           // ignore
         }
+        // If we're proxying...
+        var connectionName = Core.getConnectionNameParameter(location.search);
+        if (connectionName) {
+          var connectionOptions = Core.getConnectOptions(connectionName);
+          if (connectionOptions) {
+            connectionOptions.path = answer;
+            answer = <string>Core.createServerConnectionUrl(connectionOptions);
+          }
+        }
       }
       if ($scope) {
         $scope.restApiUrl = answer;
@@ -531,6 +567,39 @@ module Fabric {
    * Returns the fully qualified iconURL from the relative link
    */
   export function toIconURL($scope, iconURL) {
+    if (!iconURL) {
+      return iconURL;
+    }
+    var components = iconURL.split('/');
+    var normalized = "";
+    components.each((c) => {
+      normalized += '/';
+      if (/\.profile$/.test(c)) {
+        var profileName = c.substr(0, c.length - 8);
+        normalized += profileName.replace('-', '/') + ".profile";
+      } else {
+        normalized += c;
+      }
+    });
+    iconURL = normalized.substr(1);
+    var connectionName = Core.getConnectionNameParameter(location.search);
+    if (connectionName) {
+      // If we're proxying...
+      var connectionOptions = Core.getConnectOptions(connectionName);
+      if (connectionOptions && !/^proxy\/http/.test(iconURL)) {
+        // relative URLs are prefixed with /<base>/git/
+        connectionOptions.path = /^\//.test(iconURL) ? iconURL : Core.url("/git/") + iconURL;
+        iconURL = <string>Core.createServerConnectionUrl(connectionOptions);
+        // Fix iconURL in cases where jolokia URL was already set.
+        if (iconURL.endsWith('jolokia')) {
+            iconURL = iconURL.replace('jolokia', connectionOptions.path);
+        }
+      }
+    } else {
+      // no proxy
+      iconURL = /^\//.test(iconURL) ? iconURL : Core.url("/git/") + iconURL;
+    }
+
     return iconURL;
   }
 
@@ -932,7 +1001,7 @@ module Fabric {
    */
   export function brokerConfigLink(workspace, jolokia, localStorage, brokerVersion, brokerProfile, brokerId) {
     var path = Fabric.profileLink(workspace, jolokia, localStorage, brokerVersion, brokerProfile);
-    path += "/org.fusesource.mq.fabric.server-" + brokerId + ".properties";
+    path += "/io.fabric8.mq.fabric.server-" + brokerId + ".properties";
     return path;
   }
 

@@ -12,9 +12,10 @@ module Log {
     level: string;
     logger: string;
     message: string;
+    sanitizedMessage: string;
   }
 
-  _module.controller("Log.LogController", ["$scope", "$routeParams", "$location", "localStorage", "workspace", "jolokia", "$window", "$document", "$templateCache", ($scope, $routeParams, $location, localStorage, workspace:Workspace, jolokia, $window, $document, $templateCache) => {
+  _module.controller("Log.LogController", ["$scope", "$rootScope", "$routeParams", "$location", "localStorage", "workspace", "jolokia", "$window", "$document", "$templateCache", ($scope, $rootScope, $routeParams, $location, localStorage, workspace:Workspace, jolokia, $window, $document, $templateCache) => {
     $scope.sortAsc = true;
     var value = localStorage["logSortAsc"];
     if (angular.isString(value)) {
@@ -28,6 +29,13 @@ module Log {
 
     value = localStorage["logBatchSize"];
     $scope.logBatchSize = angular.isNumber(value) ? value : 20;
+
+    $rootScope.$on('logBatchSize', (event, value) => {
+      if (angular.isNumber(value)) {
+        $scope.logBatchSize = value;
+        $scope.logFilter.count = value;
+      }
+    });
 
     $scope.logs = [];
     $scope.showRowDetails = false;
@@ -221,7 +229,7 @@ module Log {
       var routeParams = angular.toJson($routeParams)
       var size = angular.toJson({
         size_x: 8,
-        size_y: 1
+        size_y: 3
       });
       var title = "Logs";
       if ($scope.filter.logLevelQuery !== "") {
@@ -280,15 +288,15 @@ module Log {
       }
 
       if ($scope.searchText.startsWith("l=")) {
-        return log.logger.has($scope.searchText.last($scope.searchText.length - 2));
+        return Core.matchFilterIgnoreCase(log.logger, $scope.searchText.last($scope.searchText.length - 2));
       }
       if ($scope.searchText.startsWith("m=")) {
-        return log.message.has($scope.searchText.last($scope.searchText.length - 2));
+        return Core.matchFilterIgnoreCase(log.message, $scope.searchText.last($scope.searchText.length - 2));
       }
       if (messageOnly) {
-        return log.message.has($scope.searchText);
+        return Core.matchFilterIgnoreCase(log.message, $scope.searchText);
       }
-      return log.logger.has($scope.searchText) || log.message.has($scope.searchText);
+      return Core.matchFilterIgnoreCase(log.logger, $scope.searchText) || Core.matchFilterIgnoreCase(log.message, $scope.searchText);
     };
 
 
@@ -349,12 +357,13 @@ module Log {
         var maxSize = getLogCacheSize(localStorage);
         //don't really need many logs in a widget...
         if ($scope.inDashboard) {
-          maxSize = 10;
+          maxSize = 50;
         }
         var counter = 0;
         logs.forEach((log:ILog) => {
           if (log) {
             // TODO Why do we compare 'item.seq === log.message' ?
+            log.sanitizedMessage = Core.escapeHtml(log.message);
             if (!$scope.logs.any((key, item:ILog) => item.message === log.message && item.seq === log.message && item.timestamp === log.timestamp)) {
               counter += 1;
               // if there is a seq in the reply, then its the timestamp with milli seconds
@@ -414,7 +423,7 @@ module Log {
       if (value) {
         updateValues(value);
       } else {
-        Core.notification("error", "Failed to get a response! " + JSON.stringify(response, null, 4));
+        Core.notification("error", "Failed to get a response! " + JSON.stringify(response.error, null, 4));
       }
     };
 

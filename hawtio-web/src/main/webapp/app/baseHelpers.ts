@@ -15,6 +15,7 @@ module Core {
 
   var _urlPrefix:string = null;
 
+
   export var connectionSettingsKey = "jvmConnect";
 
 
@@ -43,7 +44,7 @@ module Core {
               _urlPrefix = _urlPrefix.substring(0, _urlPrefix.length - 1);
           }
         }
-        if (_urlPrefix) {
+        if (_urlPrefix && !path.startsWith(_urlPrefix)) {
           return _urlPrefix + path;
         }
       }
@@ -167,7 +168,7 @@ module Core {
   /**
    * Returns the connection options for the given connection name from localStorage
    */
-  export function getConnectOptions(name:string, localStorage = Core.getLocalStorage()) {
+  export function getConnectOptions(name:string, localStorage = Core.getLocalStorage()): ConnectOptions {
     if (!name) {
       return null;
     }
@@ -223,9 +224,7 @@ module Core {
         answer = UrlHelpers.join(<string>answer, <string>options.path);
       }
     }
-    if (options.useProxy) {
-      answer = UrlHelpers.join('proxy', <string>answer);
-    }
+    answer = UrlHelpers.join('proxy', <string>answer);
     Logger.get("Core").debug("Using URL: ", answer);
     return answer;
   }
@@ -371,11 +370,12 @@ module Core {
    * @method parseBooleanValue
    * @for Core
    * @param {any} value
+   * @param {Boolean} defaultValue default value to use if value is not defined
    * @return {Boolean}
    */
-  export function parseBooleanValue(value:any):boolean {
+  export function parseBooleanValue(value:any, defaultValue:boolean = false):boolean {
     if (!angular.isDefined(value) || !value) {
-      return false;
+      return defaultValue;
     }
 
     if (value.constructor === Boolean) {

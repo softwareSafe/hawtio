@@ -350,7 +350,7 @@ div#main div ul.nav {
   text-shadow: 0 1px 0 #FFFFFF;
 }
 
-div#main div ul.nav li.active a {
+div#main div ul.nav li.active a, div#main div ul.nav li.active span.a {
   border: 1px;
   border-radius: 2px;
   background-color: #E5E5E5;
@@ -358,7 +358,7 @@ div#main div ul.nav li.active a {
   text-shadow: 0 1px 0 #FFFFFF;
 }
 
-div#main div ul.nav li.active a:hover {
+div#main div ul.nav li.active a:hover, div#main div ul.nav li.active span.a:hover {
   border: 1px;
   border-radius: 2px;
   background-color: #E5E5E5;
@@ -366,7 +366,7 @@ div#main div ul.nav li.active a:hover {
   text-shadow: 0 1px 0 #FFFFFF;
 }
 
-div#main div ul.nav li a:not(.btn) {
+div#main div ul.nav li a:not(.btn), div#main div ul.nav li span.a:not(.btn) {
   border: 1px;
   border-radius: 2px;
   background: inherit;
@@ -387,6 +387,14 @@ div#main div ul.nav li a:hover:not(.btn) {
   background: inherit;
   color: #333333;
   text-shadow: 0 1px 0 #FFFFFF;
+}
+
+div#main div ul.nav li a:hover:not(.btn)[disabled] {
+  border: 1px;
+  border-radius: 2px;
+  background: inherit;
+  color: #777777;
+  cursor: default;
 }
 
 #main div div div section .tabbable .nav.nav-tabs {
@@ -633,6 +641,11 @@ div.hawtio-form-tabs ul.nav-tabs li.active a {
   border-radius: 4px;
 }
 
+.color-picker-selected {
+  color: normal;
+  text-shadow: none;
+}
+
 .selected-color {
   width: 1em;
   height: 1em;
@@ -653,12 +666,12 @@ div.hawtio-form-tabs ul.nav-tabs li.active a {
 }
 
 .color-picker div table tr td div {
-  border: 1px solid rgba(0, 0, 0, 0);
+  border: 3px solid rgba(0, 0, 0, 0);
   border-radius: 4px;
   box-shadow: 0 1px 10px rgba(0, 0, 0, 0.1);
 }
 
-.color-picker div table tr td div.selected {
+.color-picker div table tr td div.color-picker-selected {
   border-color: #474747;
 }
 
@@ -835,7 +848,10 @@ div#main div ul.nav li a.nav-primary .caret {
   background: inherit !important;
 }
 
-.file-icon i.icon-folder-close {
+.file-icon i.icon-folder-close,
+.file-icon i.icon-folder-close-alt,
+.app-logo .icon-folder-close,
+.app-logo .icon-folder-close-alt {
   color: #EECA7C;
 }
 
@@ -1237,7 +1253,7 @@ strong.new,
   color: #53595f;
 }
 
-.hawtio-dropdown > ul > li:hover {
+.hawtio-dropdown > ul > li.item:hover {
   text-decoration: none;
   color: #ffffff;
   background-color: #0081c2;
@@ -1421,6 +1437,9 @@ img.nodeIcon:hover {
   border-bottom: 1px solid #d4d4d4;
   background-image: linear-gradient(to bottom, #fff, #e5e5e5);
 }
+.dropdown.perspective-selector .dropdown-menu li.clear-recent {
+  border-top: 1px dashed #d4d4d4;
+}
 
 .prefs .tabbable > .nav {
   border-right: 1px solid #d4d4d4;    
@@ -1454,3 +1473,26 @@ img.nodeIcon:hover {
 .column-box-square.selected {
   background-color: #f0f0ff;
 }
+
+.wiki-icon-view-header h5 {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #d4d4d4;
+}
+
+.wiki-icon-view {
+  border-radius: 10px;
+  border: 4px solid transparent;
+}
+
+.wiki-icon-view .column-box {
+  margin: 5px;
+  box-shadow: 0 1px 10px rgba(0, 0, 0, 0.1);
+}
+
+.ready-drop {
+  border-radius: 10px;
+  border: 4px dashed #aaffaa;
+  background: #ddffdd;
+  min-height: 150px;
+}
+

@@ -133,6 +133,7 @@ module Core {
     entity:any = null;
     version:string = null;
     mbean:JMXMBean = null;
+    expand:boolean = false;
 
     get(key:string):NodeSelection {
       return this.map[key];
@@ -201,7 +202,6 @@ module Core {
         this.map[key] = answer;
         this.children.push(answer);
         answer.parent = this;
-        this.children = this.children.sortBy("title");
       }
       return answer;
     }
@@ -224,11 +224,29 @@ module Core {
       }
     }
 
+    public insertBefore(child: Folder, referenceFolder: Folder) {
+      child.detach();
+      child.parent = this;
+      var idx = _.indexOf(this.children, referenceFolder);
+      if (idx >= 0) {
+        this.children.splice(idx, 0, child);
+      }
+    }
+
+    public insertAfter(child: Folder, referenceFolder: Folder) {
+      child.detach();
+      child.parent = this;
+      var idx = _.indexOf(this.children, referenceFolder);
+      if (idx >= 0) {
+        this.children.splice(idx + 1, 0, child);
+      }
+    }
+
     /**
      * Removes this node from my parent if I have one
      * @method detach
      * @for Folder
-  \   */
+     */
     public detach() {
       var oldParent = this.parent;
       if (oldParent) {

@@ -40,7 +40,7 @@ module Fabric {
 
     $scope.providers = Fabric.registeredProviders(jolokia);
     //console.log("providers: ", $scope.providers);
-    $scope.selectedProvider = $scope.providers[Object.extended($scope.providers).keys().first()];
+    $scope.selectedProvider = $scope.providers[<any>Object.extended($scope.providers).keys().first()];
     $scope.resolvers = [];
     $scope.schema = {};
 
@@ -225,7 +225,7 @@ module Fabric {
     });
 
 
-    $scope.$watch('selectedVersion', (newValue, oldValue) => {
+    $scope.$watch('selectedVersionId', (newValue, oldValue) => {
       if (oldValue !== newValue) {
         if (newValue && 'id' in newValue) {
           $scope.selectedVersionId = newValue['id'];
@@ -257,7 +257,8 @@ module Fabric {
     $scope.$watch('selectedProfileIds', (newValue, oldValue) => {
       if (Core.isBlank($scope.selectedProfileIds)) {
         $scope.selectedProfiles.length = 0;
-        return;
+        //return;
+        $location.search('profileIds', null);
       } else {
         var profileIds = $scope.selectedProfileIds.split(',');
         var selected = [];
@@ -268,8 +269,8 @@ module Fabric {
           });
         });
         $scope.selectedProfiles = selected;
+        $location.search('profileIds', $scope.selectedProfileIds);
       }
-      $location.search('profileIds', $scope.selectedProfileIds);
     });
 
     $scope.massage = (str) => {
@@ -405,6 +406,31 @@ module Fabric {
             });
             if (!error) {
               SelectionHelpers.clearGroup(ProfileCart);
+              // If the parent container had a location, set the location on the new container(s)
+              var parentLocation = Fabric.getContainerFields(jolokia, json.parent, ['location']).location;
+              if (!Core.isBlank(parentLocation) && parentLocation !== ContainerHelpers.NO_LOCATION) {
+                var newContainerIds = [];
+                if (json.number) {  // json.number is the number of containers requested
+                  for (var i = 1; i <= json.number; i++) {
+                    newContainerIds.push(json.name + i)
+                  }
+                } else {
+                  newContainerIds = [json.name];
+                }
+                var updatedContainers = Fabric.getContainerIds(jolokia);
+                angular.forEach(updatedContainers, (containerId) => {
+                  var idx = newContainerIds.indexOf(containerId);
+                  if (idx >= 0) {
+                      setContainerProperty(jolokia, containerId, 'location', parentLocation, () => {
+                      Core.$apply($scope);
+                    }, (response) => {
+                      Core.notification('error', 'Failed to set container loction due to : ' + response.error);
+                      Core.$apply($scope);
+                    });
+
+                  }
+                });
+              }
               Core.notification('success', "Successfully created containers");
             }
             Core.$apply($scope);

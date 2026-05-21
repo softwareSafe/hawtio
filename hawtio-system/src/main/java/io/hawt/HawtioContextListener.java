@@ -8,13 +8,18 @@ import io.hawt.jmx.JMXSecurity;
 import io.hawt.jmx.JmxTreeWatcher;
 import io.hawt.jmx.PluginRegistry;
 import io.hawt.jmx.QuartzFacade;
+import io.hawt.jmx.RBACRegistry;
 import io.hawt.jmx.UploadManager;
 import io.hawt.system.ConfigManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * A {@link javax.servlet.ServletContextListener} which initialises key hawtio services in the webapp
  */
 public class HawtioContextListener implements ServletContextListener {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(HawtioContextListener.class);
 
     private About about = new About();
     private QuartzFacade quartz = new QuartzFacade();
@@ -23,8 +28,10 @@ public class HawtioContextListener implements ServletContextListener {
     private UploadManager uploadManager = new UploadManager();
     private ConfigManager configManager = new ConfigManager();
     private JMXSecurity jmxSecurity = new JMXSecurity();
+    private RBACRegistry rbacRegistry = new RBACRegistry();
 
     public void contextInitialized(ServletContextEvent servletContextEvent) {
+        LOGGER.info("Initialising hawtio services");
         try {
             about.init();
             quartz.init();
@@ -33,6 +40,7 @@ public class HawtioContextListener implements ServletContextListener {
             registry.init();
             uploadManager.init(configManager);
             jmxSecurity.init();
+            rbacRegistry.init();
         } catch (Exception e) {
             throw createServletException(e);
         }
@@ -40,7 +48,9 @@ public class HawtioContextListener implements ServletContextListener {
     }
 
     public void contextDestroyed(ServletContextEvent servletContextEvent) {
+        LOGGER.info("Destroying hawtio services");
         try {
+            rbacRegistry.destroy();
             about.destroy();
             quartz.destroy();
             treeWatcher.destroy();

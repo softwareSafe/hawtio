@@ -22,21 +22,46 @@ module Core {
       var username:String = null;
       var password:String = null;
 
-      if (connectionOptions) {
-        username = connectionOptions.userName;
-        password = connectionOptions.password;
-      } else if (angular.isDefined(userDetails) &&
-                  angular.isDefined(userDetails.username) &&
-                  angular.isDefined(userDetails.password)) {
-        username = userDetails.username;
-        password = userDetails.password;
+      // found will be true, when we are connecting to remote jolokia
+      // in this case, there are two different credentials - one used to connect to host hawtio (which may not require authentication)
+      // and second - to connect to remote jolokia via /jvm/connect
+      var found = false;
+
+      // search for passed credentials when connecting to remote server
+      try {
+        if (window.opener && "passUserDetails" in window.opener) {
+          // these are credentials used to connect to remote jolokia
+          username = window.opener["passUserDetails"].username;
+          password = window.opener["passUserDetails"].password;
+          found = true;
+        }
+      } catch (securityException) {
+        // ignore
+      }
+
+      if (!found) {
+        if (connectionOptions && connectionOptions.userName && connectionOptions.password) {
+          username = connectionOptions.userName;
+          password = connectionOptions.password;
+        } else if (angular.isDefined(userDetails) &&
+                    angular.isDefined(userDetails.username) &&
+                    angular.isDefined(userDetails.password)) {
+          username = userDetails.username;
+          password = userDetails.password;
+        } else {
+          // lets see if they are passed in via request parameter...
+          var search = hawtioPluginLoader.parseQueryString();
+          username = search["_user"];
+          password = search["_pwd"];
+          if (angular.isArray(username)) username = username[0];
+          if (angular.isArray(password)) password = password[0];
+        }
       } else {
-        // lets see if they are passed in via request parameter...
-        var search = hawtioPluginLoader.parseQueryString();
-        username = search["_user"];
-        password = search["_pwd"];
-        if (angular.isArray(username)) username = username[0];
-        if (angular.isArray(password)) password = password[0];
+        // we have case when passed (from window.opener) credentials will be used for Jolokia access
+        userDetails.remoteJolokiaUserDetails = {
+          username: username,
+          password: password
+        }
       }
 
       if (username && password) {
@@ -45,14 +70,16 @@ module Core {
 
         $.ajaxSetup({
           beforeSend: (xhr) => {
-            xhr.setRequestHeader('Authorization', Core.getBasicAuthHeader(<string>userDetails.username, <string>userDetails.password));
+            xhr.setRequestHeader('Authorization', Core.getBasicAuthHeader(<string>username, <string>password));
           }
         });
 
         var loginUrl = jolokiaUrl.replace("jolokia", "auth/login/");
         $.ajax(loginUrl, {
           type: "POST",
+          async: false, // ugly ugly ugly and soon, deprecated...
           success: (response) => {
+            jolokiaStatus.xhr = null;
             if (response['credentials'] || response['principals']) {
               userDetails.loginDetails = {
                 'credentials': response['credentials'],
@@ -68,6 +95,7 @@ module Core {
             Core.executePostLoginTasks();
           },
           error: (xhr, textStatus, error) => {
+            jolokiaStatus.xhr = xhr;
             // silently ignore, we could be using the proxy
             Core.executePostLoginTasks();
           }
@@ -77,9 +105,28 @@ module Core {
 
       jolokiaParams['ajaxError'] = (xhr, textStatus, error) => {
         if (xhr.status === 401 || xhr.status === 403) {
-          userDetails.username = null;
-          userDetails.password = null;
-          delete userDetails.loginDetails;
+          // logged out
+          Core.executePreLogoutTasks(() => {
+            if (localStorage['jvmConnect'] && localStorage['jvmConnect'] != "undefined") {
+              var jvmConnect = angular.fromJson(localStorage['jvmConnect'])
+              _.each(jvmConnect, function(value) {
+                delete value['userName'];
+                delete value['password'];
+              });
+              localStorage.setItem('jvmConnect', angular.toJson(jvmConnect));
+            }
+            localStorage.removeItem('activemqUserName');
+            localStorage.removeItem('activemqPassword');
+
+            Core.executePostLogoutTasks(() => {
+              log.debug("Executing logout callback after successfully executed postLogoutTasks");
+              userDetails.username = null;
+              userDetails.password = null;
+              userDetails.loginDetails = null;
+              userDetails.remoteJolokiaUserDetails = null;
+              delete localStorage['userDetails'];
+            });
+          });
         } else {
           jolokiaStatus.xhr = xhr;
           if (!xhr.responseText && error) {
@@ -92,6 +139,10 @@ module Core {
       var jolokia = new Jolokia(jolokiaParams);
       localStorage['url'] = jolokiaUrl;
       jolokia.stop();
+
+      // let's check if we can call faster jolokia.list()
+      Core.checkJolokiaOptimization(jolokia, jolokiaStatus);
+
       return jolokia;
     } else {
 

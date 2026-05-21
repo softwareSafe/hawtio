@@ -22,7 +22,7 @@ public class RedirectFilter implements Filter {
 
     private static final transient Logger LOG = LoggerFactory.getLogger(RedirectFilter.class);
 
-    private static final String knownServlets[] = {"jolokia", "auth", "upload", "javadoc", "proxy", "springBatch", "user", "plugin", "exportContext", "contextFormatter"};
+    private static final String knownServlets[] = {"jolokia", "auth", "upload", "javadoc", "proxy", "springBatch", "user", "plugin", "exportContext", "contextFormatter", "refresh", "keycloak" };
 
     private ServletContext context;
 
@@ -82,15 +82,12 @@ public class RedirectFilter implements Filter {
         }
         // if we've gotten here, we need to just return index.html
         LOG.debug("Accessing {}, which isn't valid, returning index.html", request.getRequestURI());
-        response.setContentType("text/html;charset=UTF-8");
-        OutputStream out = response.getOutputStream();
-        try {
-            InputStream indexHtml = context.getResourceAsStream("/index.html");
-            IOUtils.copy(indexHtml, out);
-            out.flush();
-        } finally {
-            out.close();
-        }
+        String path = request.getRequestURI();
+        String context = request.getContextPath();
+        path = path.substring(context.length());
+        String qs = request.getQueryString();
+
+        response.sendRedirect(request.getContextPath() + "/#" + path + (qs != null && !"".equals(qs) ? "?" + qs : ""));
     }
 
     @Override

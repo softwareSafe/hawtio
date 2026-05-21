@@ -15,7 +15,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>hawtio</title>
     <!-- bower:css -->
-    <link rel="stylesheet" href="bower_components/bootstrap/bootstrap.css" />
+    <link rel="stylesheet" href="bower_components/bootstrap/docs/assets/css/bootstrap.css" />
     <link rel="stylesheet" href="bower_components/Font-Awesome/css/font-awesome.css" />
     <!-- endbower -->
 
@@ -42,8 +42,6 @@
     <link rel="stylesheet" href="css/dangle.css" type="text/css"/>
     <link rel="stylesheet" href="css/toggle-switch.css" type="text/css"/>
     <link rel="stylesheet" href="css/metrics-watcher-style.css" type="text/css"/>
-
-
     <link rel="stylesheet" href="css/site-base.css" type="text/css"/>
     <!-- endbuild -->
 
@@ -53,10 +51,10 @@
     -->
     <link id="theme" rel="stylesheet" href="" type="text/css"/>
     <link id="branding" rel="stylesheet" href="" type="text/css"/>
-
-    <link rel="stylesheet" href="css/vendor.css" type="text/css"/>
-
     <link id="favicon" rel="icon" type="image/ico" href="favicon.ico"/>
+
+    <!-- Distro customisations -->
+    <link rel="stylesheet" href="css/vendor.css" type="text/css"/>
 
     <script type="text/ng-template" id="logClipboardTemplate">
 <!--
@@ -179,13 +177,25 @@ div.log-stack-trace p:nth-child(odd) {
 
                     <li ng-show="showLogout()">
                       <a href="" title="Log out" data-placement="bottom" ng-click="logout()">
-                        <i class="icon-signout fixme"></i> Log Out
+                        <i class="icon-signout fixme"></i> Log out
                       </a>
                     </li>
 
                     <li>
                       <a ng-href="{{link('#/about', true)}}" title="About" data-placement="bottom">
                         <i class="icon-info"></i> About {{branding.name}}
+                      </a>
+                    </li>
+
+                    <li ng-show="keycloakEnabled">
+                      <a href="" title="Manage my account" data-placement="bottom" ng-click="redirectToKeycloakAccountMgmt()">
+                        <i class="fixme"></i> Manage my account
+                      </a>
+                    </li>
+
+                    <li ng-show="keycloakEnabled">
+                      <a href="" title="Keycloak admin console" data-placement="bottom" ng-click="redirectToKeycloakAdminConsole()">
+                        <i class="fixme"></i> Keycloak admin console
                       </a>
                     </li>
 
@@ -239,7 +249,7 @@ div.log-stack-trace p:nth-child(odd) {
                         <a href=""
                            ng-click="openConnection(connection)">{{connection}}</a>
                       </li>
-                      <li>
+                      <li class="clear-recent">
                         <a href=""
                            ng-click="clearConnections()">Clear Recent</a>
                       </li>
@@ -264,7 +274,7 @@ div.log-stack-trace p:nth-child(odd) {
         </div>
       </div>
 
-      <div class="pref-slideout" hawtio-slideout="showPrefs" title="{{branding.appName}} Preferences">
+      <div class="pref-slideout" hawtio-slideout="showPrefs" data-title="{{branding.appName}} Preferences">
         <div class="dialog-body">
           <div ng-include="'app/core/html/preferences.html'">
           </div>
@@ -325,18 +335,30 @@ div.log-stack-trace p:nth-child(odd) {
     <![endif]-->
 
     <!-- build:js app/app.js -->
-    <!--
-      Configure logging first thing...
-      -->
 
     <!-- bower:js -->
     <script src="bower_components/jquery/jquery.js"></script>
-    <script src="bower_components/js-logger/logger.js"></script>
-    <script src="bower_components/bootstrap/bootstrap.js"></script>
-    <script src="bower_components/d3/d3.js"></script>
+    <script src="bower_components/js-logger/src/logger.js"></script>
+    <script src="bower_components/bootstrap/docs/assets/js/bootstrap.js"></script>
+    <script src="bower_components/d3/d3.min.js"></script>
+    <script src="bower_components/elastic.js/dist/elastic.min.js"></script>
+    <script src="bower_components/underscore/underscore.js"></script>
     <!-- endbower -->
 
+    <!--
+    TODO add patch for dashboard until angular supports nested custom injections
+    -->
+    <script type="text/javascript" src="lib/angular.js"></script>
+    <script type="text/javascript" src="lib/angular-bootstrap.min.js"></script>
+    <script type="text/javascript" src="lib/angular-resource.min.js"></script>
+    <script type="text/javascript" src="lib/angular-sanitize.min.js"></script>
+
+    <!--
+      Configure logging first thing...
+    -->
     <script type="text/javascript" src="lib/loggingInit.js"></script>
+
+    <script src="lib/elastic-angular-client.min.js"></script>
 
     <!-- Now load and set up the plugin loader -->
     <script type="text/javascript" src="lib/hawtio-plugin-loader.js"></script>
@@ -346,17 +368,6 @@ div.log-stack-trace p:nth-child(odd) {
     <script type="text/javascript" src="lib/cubism.v1.min.js"></script>
     <script type="text/javascript" src="lib/jolokia-cubism-min.js"></script>
     <script type="text/javascript" src="lib/jolokia-simple-min.js"></script>
-
-    <!--
-    TODO add patch for dashboard until angular supports nested custom injections
-    <script type="text/javascript" src="lib/angular.min.js"></script>
-    -->
-    <script type="text/javascript" src="lib/angular.js"></script>
-    <script type="text/javascript" src="lib/angular-bootstrap.min.js"></script>
-    <script type="text/javascript" src="lib/angular-resource.min.js"></script>
-    <!-- enable if sanitize becomes needed
-    <script type="text/javascript" src="lib/angular-sanitize.min.js"></script>
-    -->
 
     <!-- ng-grid -->
     <script type="text/javascript" src="lib/ng-grid.min.js"></script>
@@ -372,6 +383,7 @@ div.log-stack-trace p:nth-child(odd) {
     <!-- data tables -->
     <script type="text/javascript" src="lib/jquery.dataTables.min.js"></script>
     <script type="text/javascript" src="lib/jquery.datatable-bootstrap.js"></script>
+    <script type="text/javascript" src="lib/jquery.dataTables.num-html.js"></script>
     <script type="text/javascript" src="lib/ColReorder.min.js"></script>
     <script type="text/javascript" src="lib/KeyTable.js"></script>
 
@@ -391,14 +403,13 @@ div.log-stack-trace p:nth-child(odd) {
     <script type="text/javascript" src="lib/dagre.min.js"></script>
 
     <!-- draggy droppy diagrams -->
-    <script type="text/javascript" src="lib/jquery.jsPlumb-1.4.1-all-min.js"></script>
+    <script type="text/javascript" src="lib/jquery.jsPlumb-1.6.4-min.js"></script>
 
-    <!-- ElasticSearch -->
-    <script type="text/javascript" src="lib/elastic-angular-client.min.js"></script>
-    <script type="text/javascript" src="lib/elastic.min.js"></script>
+    <!-- Dangle, ENTESB-2812: DO NOT CHANGE TO MINIMIZED VERSION - IE11 hack! -->
+    <script type="text/javascript" src="lib/dangle-fix.js"></script>
 
-    <!-- Dangle -->
-    <script type="text/javascript" src="lib/dangle.min.js"></script>
+    <!-- Gantt -->
+    <script type="text/javascript" src="lib/gantt-chart-d3.js"></script>
 
     <!-- source format -->
     <script type="text/javascript" src="lib/codemirror/codemirror.js"></script>
@@ -426,7 +437,7 @@ div.log-stack-trace p:nth-child(odd) {
     <script type="text/javascript" src="lib/ui-bootstrap-tpls-0.4.0.min.js"></script>
 
     <!-- helper libraries -->
-    <script type="text/javascript" src="lib/sugar-1.3.6-custom.min.js"></script>
+    <script type="text/javascript" src="lib/sugar-1.4.1-custom.min.js"></script>
     <script type="text/javascript" src="lib/URI.js"></script>
 
     <!-- camel model definition -->
@@ -456,10 +467,10 @@ div.log-stack-trace p:nth-child(odd) {
 
     <!-- And finally the main app -->
     <script type="text/javascript" src="app/app.js"></script>
+    <!-- endbuild -->
 
     <!-- Distro customisations -->
     <script type="text/javascript" src="vendor.js"></script>
-    <!-- endbuild -->
   </body>
 
 </html>

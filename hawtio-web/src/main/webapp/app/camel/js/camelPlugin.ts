@@ -25,13 +25,20 @@ module Camel {
             when('/camel/fabricDiagram', {templateUrl: 'app/camel/html/fabricDiagram.html', reloadOnSearch: false}).
             when('/camel/typeConverter', {templateUrl: 'app/camel/html/typeConverter.html', reloadOnSearch: false}).
             when('/camel/restRegistry', {templateUrl: 'app/camel/html/restRegistry.html', reloadOnSearch: false}).
+            when('/camel/endpointRuntimeRegistry', {templateUrl: 'app/camel/html/endpointRuntimeRegistry.html', reloadOnSearch: false}).
             when('/camel/routeMetrics', {templateUrl: 'app/camel/html/routeMetrics.html', reloadOnSearch: false}).
+            when('/camel/historyMetrics', {templateUrl: 'app/camel/html/messageHistoryMetrics.html', reloadOnSearch: false}).
+            when('/camel/inflight', {templateUrl: 'app/camel/html/inflight.html', reloadOnSearch: false}).
+            when('/camel/blocked', {templateUrl: 'app/camel/html/blocked.html', reloadOnSearch: false}).
             when('/camel/sendMessage', {templateUrl: 'app/camel/html/sendMessage.html', reloadOnSearch: false}).
             when('/camel/source', {templateUrl: 'app/camel/html/source.html'}).
             when('/camel/traceRoute', {templateUrl: 'app/camel/html/traceRoute.html'}).
             when('/camel/debugRoute', {templateUrl: 'app/camel/html/debug.html'}).
             when('/camel/profileRoute', {templateUrl: 'app/camel/html/profileRoute.html'}).
-            when('/camel/properties', {templateUrl: 'app/camel/html/properties.html'});
+            when('/camel/properties', {templateUrl: 'app/camel/html/properties.html'}).
+            when('/camel/propertiesComponent', {templateUrl: 'app/camel/html/propertiesComponent.html'}).
+            when('/camel/propertiesDataFormat', {templateUrl: 'app/camel/html/propertiesDataFormat.html'}).
+            when('/camel/propertiesEndpoint', {templateUrl: 'app/camel/html/propertiesEndpoint.html'});
   }]);
 
   _module.factory('tracerStatus',function () {
@@ -47,7 +54,9 @@ module Camel {
       return { 'message' : null}
   });
 
-  _module.run(["workspace", "jolokia", "viewRegistry", "layoutFull", "helpRegistry", "preferencesRegistry", (workspace:Workspace, jolokia, viewRegistry, layoutFull, helpRegistry, preferencesRegistry) => {
+  _module.run(["workspace", "jolokia", "viewRegistry", "layoutFull", "helpRegistry", "preferencesRegistry", "localStorage", (workspace:Workspace, jolokia, viewRegistry, layoutFull, helpRegistry, preferencesRegistry, localStorage) => {
+
+    var camelJmxDomain = localStorage['camelJmxDomain'] || "org.apache.camel";
 
     viewRegistry['camel/endpoint/'] = layoutFull;
     viewRegistry['camel/route/'] = layoutFull;
@@ -55,14 +64,14 @@ module Camel {
     viewRegistry['camel'] = 'app/camel/html/layoutCamelTree.html';
 
     helpRegistry.addUserDoc('camel', 'app/camel/doc/help.md', () => {
-      return workspace.treeContainsDomainAndProperties(jmxDomain);
+      return workspace.treeContainsDomainAndProperties(camelJmxDomain);
     });
     preferencesRegistry.addTab('Camel', 'app/camel/html/preferences.html', () => {
-      return workspace.treeContainsDomainAndProperties(jmxDomain); 
+      return workspace.treeContainsDomainAndProperties(camelJmxDomain);
     });
 
     // TODO should really do this via a service that the JMX plugin exposes
-    Jmx.addAttributeToolBar(pluginName, jmxDomain, (selection: NodeSelection) => {
+    Jmx.addAttributeToolBar(pluginName, camelJmxDomain, (selection: NodeSelection) => {
       // TODO there should be a nicer way to do this!
       var typeName = selection.typeName;
       if (typeName) {
@@ -70,7 +79,7 @@ module Camel {
         if (typeName.startsWith("route")) return routeToolBar;
       }
       var folderNames = selection.folderNames;
-      if (folderNames && selection.domain === jmxDomain) {
+      if (folderNames && selection.domain === camelJmxDomain) {
         var last = folderNames.last();
         if ("routes" === last)  return routeToolBar;
         if ("context" === last)  return contextToolBar;
@@ -93,8 +102,55 @@ module Camel {
       // we do not want to default sort the state column
     };
 
+    var onClickHandlers = workspace.onClickRowHandlers;
+
+    function goToEntityInTree(entityName) {
+      var treeElement = $("#cameltree");
+      if (treeElement.length === 0) { // We are on the JMX Plugin Tree view
+        treeElement = $("#jmxtree")
+      }
+      if (treeElement.length != 0) {
+        var root = <any>treeElement.dynatree("getActiveNode");
+        var children = root.getChildren();
+        for (var idx in children) {
+          if (children[idx] && children[idx].data.title === entityName) {
+            children[idx].expand(true);
+            children[idx].activate();
+            break;
+          }
+        }
+      }
+    }
+
+    onClickHandlers[camelJmxDomain + "/context/folder"] =
+        (row) => {
+          var entityName = row.entity.CamelId;
+          goToEntityInTree(entityName);
+        };
+
+    onClickHandlers[camelJmxDomain + "/routes/folder"] =
+        (row) => {
+          var entityName = row.entity.RouteId;
+          goToEntityInTree(entityName);
+        };
+
+    onClickHandlers[camelJmxDomain + "/endpoints/folder"] =
+        (row) => {
+          var entityName = row.entity.EndpointUri;
+          //TODO there might be a better way to match the URL with the title in the tree
+          entityName = entityName.replace('?', '\\?');
+          goToEntityInTree(entityName);
+        };
+
+    onClickHandlers[camelJmxDomain + "/components/folder"] = (row) => {
+      var entityName = row.entity.ComponentName;
+      goToEntityInTree(entityName);
+    };
+
+
+
     var attributes = workspace.attributeColumnDefs;
-    attributes[jmxDomain + "/context/folder"] = [
+    attributes[camelJmxDomain + "/context/folder"] = [
       stateColumn,
       {field: 'CamelId', displayName: 'Context'},
       {field: 'Uptime', displayName: 'Uptime', visible: false},
@@ -114,10 +170,11 @@ module Camel {
       {field: 'Redeliveries', displayName: 'Redelivery #', visible: false},
       {field: 'ExternalRedeliveries', displayName: 'External Redelivery #', visible: false}
     ];
-    attributes[jmxDomain + "/routes/folder"] = [
+    attributes[camelJmxDomain + "/routes/folder"] = [
       stateColumn,
       {field: 'CamelId', displayName: 'Context'},
       {field: 'RouteId', displayName: 'Route'},
+      {field: 'Uptime', displayName: 'Uptime', visible: false},
       {field: 'ExchangesCompleted', displayName: 'Completed #'},
       {field: 'ExchangesFailed', displayName: 'Failed #'},
       {field: 'FailuresHandled', displayName: 'Failed Handled #'},
@@ -134,7 +191,7 @@ module Camel {
       {field: 'Redeliveries', displayName: 'Redelivery #', visible: false},
       {field: 'ExternalRedeliveries', displayName: 'External Redelivery #', visible: false}
     ];
-    attributes[jmxDomain + "/processors/folder"] = [
+    attributes[camelJmxDomain + "/processors/folder"] = [
       stateColumn,
       {field: 'CamelId', displayName: 'Context'},
       {field: 'RouteId', displayName: 'Route'},
@@ -154,12 +211,12 @@ module Camel {
       {field: 'Redeliveries', displayName: 'Redelivery #', visible: false},
       {field: 'ExternalRedeliveries', displayName: 'External Redelivery #', visible: false}
     ];
-    attributes[jmxDomain + "/components/folder"] = [
+    attributes[camelJmxDomain + "/components/folder"] = [
       stateColumn,
       {field: 'CamelId', displayName: 'Context'},
       {field: 'ComponentName', displayName: 'Name'}
     ];
-    attributes[jmxDomain + "/consumers/folder"] = [
+    attributes[camelJmxDomain + "/consumers/folder"] = [
       stateColumn,
       {field: 'CamelId', displayName: 'Context'},
       {field: 'RouteId', displayName: 'Route'},
@@ -167,20 +224,20 @@ module Camel {
       {field: 'Suspended', displayName: 'Suspended', resizable: false},
       {field: 'InflightExchanges', displayName: 'Inflight #'}
     ];
-    attributes[jmxDomain + "/services/folder"] = [
+    attributes[camelJmxDomain + "/services/folder"] = [
       stateColumn,
       {field: 'CamelId', displayName: 'Context'},
       {field: 'RouteId', displayName: 'Route'},
       {field: 'Suspended', displayName: 'Suspended', resizable: false},
       {field: 'SupportsSuspended', displayName: 'Can Suspend', resizable: false}
     ];
-    attributes[jmxDomain + "/endpoints/folder"] = [
+    attributes[camelJmxDomain + "/endpoints/folder"] = [
       stateColumn,
       {field: 'CamelId', displayName: 'Context'},
       {field: 'EndpointUri', displayName: 'Endpoint URI', width: "***"},
       {field: 'Singleton', displayName: 'Singleton', resizable: false }
     ];
-    attributes[jmxDomain + "/threadpools/folder"] = [
+    attributes[camelJmxDomain + "/threadpools/folder"] = [
       {field: 'Id', displayName: 'Id', width: "**"},
       {field: 'ActiveCount', displayName: 'Active #'},
       {field: 'PoolSize', displayName: 'Pool Size'},
@@ -189,7 +246,7 @@ module Camel {
       {field: 'TaskCount', displayName: 'Task #'},
       {field: 'CompletedTaskCount', displayName: 'Completed Task #'}
     ];
-    attributes[jmxDomain + "/errorhandlers/folder"] = [
+    attributes[camelJmxDomain + "/errorhandlers/folder"] = [
       {field: 'CamelId', displayName: 'Context'},
       {field: 'DeadLetterChannel', displayName: 'Dead Letter'},
       {field: 'DeadLetterChannelEndpointUri', displayName: 'Endpoint URI', width: "**", resizable: true},
@@ -202,7 +259,7 @@ module Camel {
       id: "camel",
       content: "Camel",
       title: "Manage your Apache Camel applications",
-      isValid: (workspace: Workspace) => workspace.treeContainsDomainAndProperties(jmxDomain),
+      isValid: (workspace: Workspace) => workspace.treeContainsDomainAndProperties(camelJmxDomain),
       href: () => "#/jmx/attributes?tab=camel",
       isActive: (workspace: Workspace) => workspace.isTopTabActive("camel")
     });
@@ -213,103 +270,212 @@ module Camel {
     workspace.subLevelTabs.push({
       content: '<i class="icon-picture"></i> Route Diagram',
       title: "View a diagram of the Camel routes",
-      isValid: (workspace: Workspace) => workspace.isRoute(),
+      isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
+        && !workspace.isComponentsFolder(camelJmxDomain)
+        && !workspace.isEndpointsFolder(camelJmxDomain)
+        && !workspace.isDataFormatsFolder(camelJmxDomain)
+        && (workspace.isRoute(camelJmxDomain) || workspace.isRoutesFolder(camelJmxDomain))
+        && workspace.hasInvokeRightsForName(getSelectionCamelContextMBean(workspace, camelJmxDomain), "dumpRoutesAsXml"),
       href: () => "#/camel/routes",
       // make sure we have route diagram shown first
       index: -2
     });
     workspace.subLevelTabs.push({
+      content: '<i class=" icon-file-alt"></i> Source',
+      title: "View the source of the Camel routes",
+      isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
+        && !workspace.isComponentsFolder(camelJmxDomain)
+        && !workspace.isEndpointsFolder(camelJmxDomain)
+        && !workspace.isDataFormatsFolder(camelJmxDomain)
+        && (workspace.isRoute(camelJmxDomain) || workspace.isRoutesFolder(camelJmxDomain))
+        && workspace.hasInvokeRightsForName(getSelectionCamelContextMBean(workspace, camelJmxDomain), "dumpRoutesAsXml"),
+      href: () => "#/camel/source"
+    });
+    workspace.subLevelTabs.push({
       content: '<i class="icon-bar-chart"></i> Route Metrics',
-      title: "View the entire JVMs Camel route metrics",
-      isValid: (workspace: Workspace) => !workspace.isEndpointsFolder()
-        && (workspace.isRoute() || workspace.isRoutesFolder() || workspace.isCamelContext())
-        && Camel.isCamelVersionEQGT(2, 14, workspace, jolokia),
+      title: "View the Camel route metrics",
+      isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
+        && !workspace.isComponentsFolder(camelJmxDomain)
+        && !workspace.isEndpointsFolder(camelJmxDomain)
+        && !workspace.isDataFormatsFolder(camelJmxDomain)
+        && (workspace.isRoute(camelJmxDomain) || workspace.isRoutesFolder(camelJmxDomain))
+        && Camel.isCamelVersionEQGT(2, 14, workspace, jolokia, camelJmxDomain)
+        && workspace.hasInvokeRightsForName(getSelectionCamelRouteMetrics(workspace, camelJmxDomain), "dumpStatisticsAsJson"),
       href: () => "#/camel/routeMetrics"
     });
     workspace.subLevelTabs.push({
-      content: '<i class=" icon-file-alt"></i> Source',
-      title: "View the source of the Camel routes",
-      isValid: (workspace: Workspace) => !workspace.isEndpointsFolder()
-        && (workspace.isRoute() || workspace.isRoutesFolder() || workspace.isCamelContext()),
-      href: () => "#/camel/source"
+      content: '<i class="icon-bar-chart"></i> Message Metrics',
+      title: "View the Camel message history metrics",
+      isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
+        && !workspace.isComponentsFolder(camelJmxDomain)
+        && !workspace.isEndpointsFolder(camelJmxDomain)
+        && !workspace.isDataFormatsFolder(camelJmxDomain)
+        && (workspace.isRoute(camelJmxDomain) || workspace.isRoutesFolder(camelJmxDomain))
+        && Camel.isCamelVersionEQGT(2, 17, workspace, jolokia, camelJmxDomain)
+        && workspace.hasInvokeRightsForName(getSelectionCamelMessageHistoryMetrics(workspace, camelJmxDomain), "dumpStatisticsAsJson"),
+      href: () => "#/camel/historyMetrics"
+    });
+    workspace.subLevelTabs.push({
+      content: '<i class="icon-list"></i> Inflight',
+      title: "View the Camel inflight exchanges",
+      isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
+        && !workspace.isComponentsFolder(camelJmxDomain)
+        && !workspace.isEndpointsFolder(camelJmxDomain)
+        && !workspace.isDataFormatsFolder(camelJmxDomain)
+        && (workspace.isRoute(camelJmxDomain) || workspace.isRoutesFolder(camelJmxDomain))
+        && Camel.isCamelVersionEQGT(2, 15, workspace, jolokia, camelJmxDomain)
+        && workspace.hasInvokeRightsForName(getSelectionCamelInflightRepository(workspace, camelJmxDomain), "browse"),
+      href: () => "#/camel/inflight"
+    });
+    workspace.subLevelTabs.push({
+      content: '<i class="icon-list"></i> Blocked',
+      title: "View the Camel blocked exchanges",
+      isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
+        && !workspace.isComponentsFolder(camelJmxDomain)
+        && !workspace.isEndpointsFolder(camelJmxDomain)
+        && !workspace.isDataFormatsFolder(camelJmxDomain)
+        && (workspace.isRoute(camelJmxDomain) || workspace.isRoutesFolder(camelJmxDomain))
+        && Camel.isCamelVersionEQGT(2, 15, workspace, jolokia, camelJmxDomain)
+        && workspace.hasInvokeRightsForName(getSelectionCamelBlockedExchanges(workspace, camelJmxDomain), "browse"),
+      href: () => "#/camel/blocked"
+    });
+    workspace.subLevelTabs.push({
+      content: '<i class="icon-list"></i> Endpoints (in/out)',
+      title: "List all the incoming and outgoing endpoints in the context",
+      isValid: (workspace: Workspace) =>
+        !workspace.isComponentsFolder(camelJmxDomain) && !workspace.isComponent(camelJmxDomain)
+        && !workspace.isEndpointsFolder(camelJmxDomain) && !workspace.isEndpoint(camelJmxDomain)
+        && !workspace.isDataFormatsFolder(camelJmxDomain) && !workspace.isDataFormat(camelJmxDomain)
+        && (workspace.isCamelContext(camelJmxDomain) || workspace.isRoutesFolder(camelJmxDomain))
+        && Camel.isCamelVersionEQGT(2, 16, workspace, jolokia, camelJmxDomain)
+        && getSelectionCamelEndpointRuntimeRegistry(workspace, camelJmxDomain)
+        && workspace.hasInvokeRightsForName(getSelectionCamelEndpointRuntimeRegistry(workspace, camelJmxDomain), "endpointStatistics"),
+      href: () => "#/camel/endpointRuntimeRegistry"
     });
     workspace.subLevelTabs.push({
       content: '<i class=" icon-edit"></i> Properties',
       title: "View the pattern properties",
-      isValid: (workspace: Workspace) => getSelectedRouteNode(workspace),
+      isValid: (workspace: Workspace) => getSelectedRouteNode(workspace, camelJmxDomain),
       href: () => "#/camel/properties"
+    });
+    workspace.subLevelTabs.push({
+      content: '<i class="icon-list"></i> Rest',
+      title: "List all the REST services registered in the context",
+      isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
+        && !getSelectedRouteNode(workspace, camelJmxDomain)
+        && !workspace.isComponentsFolder(camelJmxDomain) && !workspace.isComponent(camelJmxDomain)
+        && !workspace.isEndpointsFolder(camelJmxDomain) && !workspace.isEndpoint(camelJmxDomain)
+        && !workspace.isDataFormatsFolder(camelJmxDomain) && !workspace.isDataFormat(camelJmxDomain)
+        && !workspace.isRoute(camelJmxDomain)
+        && Camel.isCamelVersionEQGT(2, 14, workspace, jolokia, camelJmxDomain)
+        && workspace.hasInvokeRightsForName(getSelectionCamelRestRegistry(workspace, camelJmxDomain), "listRestServices"),
+      href: () => "#/camel/restRegistry"
     });
     workspace.subLevelTabs.push({
       content: '<i class="icon-list"></i> Type Converters',
       title: "List all the type converters registered in the context",
       isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
-        && !workspace.isEndpointsFolder() && !workspace.isRoute()
-        && Camel.isCamelVersionEQGT(2, 13, workspace, jolokia),
+        && !getSelectedRouteNode(workspace, camelJmxDomain)
+        && !workspace.isComponentsFolder(camelJmxDomain)
+        && !workspace.isEndpointsFolder(camelJmxDomain)
+        && !workspace.isDataFormatsFolder(camelJmxDomain)
+        && (workspace.isRoute(camelJmxDomain) || workspace.isRoutesFolder(camelJmxDomain) || workspace.isCamelContext(camelJmxDomain))
+        && Camel.isCamelVersionEQGT(2, 13, workspace, jolokia, camelJmxDomain)
+        && workspace.hasInvokeRightsForName(getSelectionCamelTypeConverter(workspace, camelJmxDomain), "listTypeConverters"),
       href: () => "#/camel/typeConverter"
-    });
-    workspace.subLevelTabs.push({
-      content: '<i class="icon-list"></i> Rest Services',
-      title: "List all the REST services registered in the context",
-      isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
-        && !workspace.isEndpointsFolder() && !workspace.isRoute()
-        && Camel.isCamelVersionEQGT(2, 14, workspace, jolokia),
-      href: () => "#/camel/restRegistry"
     });
     workspace.subLevelTabs.push({
       content: '<i class="icon-envelope"></i> Browse',
       title: "Browse the messages on the endpoint",
-      isValid: (workspace: Workspace) => workspace.isEndpoint(),
+      isValid: (workspace: Workspace) => workspace.isEndpoint(camelJmxDomain)
+        && workspace.hasInvokeRights(workspace.selection, "browseAllMessagesAsXml"),
       href: () => "#/camel/browseEndpoint"
+    });
+    workspace.subLevelTabs.push({
+      content: '<i class="icon-list"></i> Properties',
+      title: "Show the component properties",
+      isValid: (workspace: Workspace) => workspace.isComponent(camelJmxDomain)
+        && Camel.isCamelVersionEQGT(2, 15, workspace, jolokia, camelJmxDomain)
+        && workspace.hasInvokeRights(workspace.selection, "explainComponentJson"),
+      href: () => "#/camel/propertiesComponent"
+    });
+    workspace.subLevelTabs.push({
+      content: '<i class="icon-list"></i> Properties',
+      title: "Show the endpoint properties",
+      isValid: (workspace: Workspace) => workspace.isEndpoint(camelJmxDomain)
+        && Camel.isCamelVersionEQGT(2, 15, workspace, jolokia, camelJmxDomain)
+        && workspace.hasInvokeRights(workspace.selection, "explainEndpointJson"),
+      href: () => "#/camel/propertiesEndpoint"
+    });
+    workspace.subLevelTabs.push({
+      content: '<i class="icon-list"></i> Properties',
+      title: "Show the dataformat properties",
+      isValid: (workspace: Workspace) => workspace.isDataFormat(camelJmxDomain)
+        && Camel.isCamelVersionEQGT(2, 16, workspace, jolokia, camelJmxDomain)
+        && workspace.hasInvokeRights(workspace.selection, "explainDataFormatJson"),
+      href: () => "#/camel/propertiesDataFormat"
     });
     workspace.subLevelTabs.push({
       content: '<i class="icon-stethoscope"></i> Debug',
       title: "Debug the Camel route",
-      isValid: (workspace: Workspace) => workspace.isRoute()
-        && Camel.getSelectionCamelDebugMBean(workspace),
+      isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
+        && workspace.isRoute(camelJmxDomain)
+        && Camel.getSelectionCamelDebugMBean(workspace, camelJmxDomain)
+        && workspace.hasInvokeRightsForName(Camel.getSelectionCamelDebugMBean(workspace, camelJmxDomain), "getBreakpoints"),
       href: () => "#/camel/debugRoute"
     });
     workspace.subLevelTabs.push({
       content: '<i class="icon-envelope"></i> Trace',
       title: "Trace the messages flowing through the Camel route",
-      isValid: (workspace: Workspace) => workspace.isRoute()
-        && Camel.getSelectionCamelTraceMBean(workspace),
+      isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
+        && workspace.isRoute(camelJmxDomain)
+        && Camel.getSelectionCamelTraceMBean(workspace, camelJmxDomain)
+        && workspace.hasInvokeRightsForName(Camel.getSelectionCamelTraceMBean(workspace, camelJmxDomain), "dumpAllTracedMessagesAsXml"),
       href: () => "#/camel/traceRoute"
     });
     workspace.subLevelTabs.push({
       content: '<i class="icon-bar-chart"></i> Profile',
       title: "Profile the messages flowing through the Camel route",
-      isValid: (workspace: Workspace) => workspace.isRoute()
-        && Camel.getSelectionCamelTraceMBean(workspace),
+      isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
+        && workspace.isRoute(camelJmxDomain)
+        && Camel.getSelectionCamelTraceMBean(workspace, camelJmxDomain)
+        && workspace.hasInvokeRightsForName(Camel.getSelectionCamelTraceMBean(workspace, camelJmxDomain), "dumpAllTracedMessagesAsXml"),
       href: () => "#/camel/profileRoute"
     });
     workspace.subLevelTabs.push({
       content: '<i class="icon-pencil"></i> Send',
       title: "Send a message to this endpoint",
-      isValid: (workspace: Workspace) => workspace.isEndpoint(),
+      isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
+        && workspace.isEndpoint(camelJmxDomain)
+        && workspace.hasInvokeRights(workspace.selection, workspace.selection.domain === camelJmxDomain ? "sendBodyAndHeaders" : "sendTextMessage"),
       href: () => "#/camel/sendMessage"
     });
     workspace.subLevelTabs.push({
       content: '<i class="icon-plus"></i> Endpoint',
       title: "Create a new endpoint",
-      isValid: (workspace: Workspace) => workspace.isEndpointsFolder(),
+      isValid: (workspace: Workspace) => workspace.isTopTabActive("camel")
+        && workspace.isEndpointsFolder(camelJmxDomain)
+        && workspace.hasInvokeRights(workspace.selection, "createEndpoint"),
       href: () => "#/camel/createEndpoint"
     });
   }]);
 
   hawtioPluginLoader.addModule(pluginName);
 
+  //TODO understand how to call the lazy loader with the right domain
   // register the jmx lazy loader here as it won't have been invoked in the run method
   hawtioPluginLoader.registerPreBootstrapTask((task) => {
-    jmxModule.registerLazyLoadHandler(jmxDomain, (folder:Folder) => {
-      if (jmxDomain === folder.domain && "routes" === folder.typeName) {
+
+    jmxModule.registerLazyLoadHandler(self.localStorage["camelJmxDomain"], (folder:Folder) => {
+      if (self.localStorage["camelJmxDomain"] === folder.domain && "routes" === folder.typeName) {
         return (workspace, folder, onComplete) => {
           if ("routes" === folder.typeName) {
             processRouteXml(workspace, workspace.jolokia, folder, (route) => {
               if (route) {
-                addRouteChildren(folder, route);
+                addRouteChildren(folder, route, workspace.localStorage["camelJmxDomain"]);
               }
               onComplete();
-            });
+            }, workspace.localStorage["camelJmxDomain"]);
           } else {
             onComplete();
           }

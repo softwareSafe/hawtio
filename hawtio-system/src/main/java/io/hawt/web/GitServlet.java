@@ -17,36 +17,72 @@
  */
 package io.hawt.web;
 
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.servlet.ServletConfig;
+import javax.servlet.ServletException;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+import io.hawt.git.GitFileManager;
 import io.hawt.git.GitFacade;
 import io.hawt.git.WriteCallback;
 import io.hawt.git.WriteContext;
+import io.hawt.git.GitHelper;
 import io.hawt.util.Files;
 import io.hawt.util.Function;
-import io.hawt.util.IOHelper;
-import org.eclipse.jgit.api.Git;
+import io.hawt.util.Strings;
+import io.hawt.util.Zips;
+import org.apache.commons.fileupload.FileUploadBase;
+import org.apache.commons.fileupload.FileUploadException;
 import org.eclipse.jgit.api.errors.GitAPIException;
+import org.osgi.framework.BundleContext;
+import org.osgi.framework.ServiceReference;
+import org.osgi.util.tracker.ServiceTracker;
+import org.osgi.util.tracker.ServiceTrackerCustomizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.servlet.ServletException;
-import javax.servlet.http.HttpServlet;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.util.List;
-
 /**
  */
-public class GitServlet extends UploadServlet {
+public class GitServlet extends UploadServlet implements ServiceTrackerCustomizer {
     private static final transient Logger LOG = LoggerFactory.getLogger(GitServlet.class);
 
     private static final int DEFAULT_BUFFER_SIZE = 10240; // 10KB.
+    private static final String GIT_FILE_UPLOAD_PROPNAME = "hawtio.upload.git.filter";
+
+    private BundleContext bundleContext;
+    private ServiceTracker serviceTracker;
+    private GitFileManager gitFacade;
+    private List<GlobalFileUploadFilter.MagicNumberFileFilter> gitFileUploadFilters;
+
+    @Override
+    public void init(ServletConfig config) throws ServletException {
+        super.init(config);
+
+        bundleContext = (BundleContext) getServletContext().getAttribute("osgi-bundlecontext");
+
+        if (bundleContext == null) {
+            gitFacade = GitFacade.getSingleton();
+        } else {
+            serviceTracker = new ServiceTracker(bundleContext, GitFileManager.class.getName(), this);
+            serviceTracker.open();
+        }
+    }
+
+    @Override
+    public void destroy() {
+        if (serviceTracker != null) {
+            serviceTracker.close();
+        }
+        super.destroy();
+    }
 
     @Override
     protected void doGet(HttpServletRequest req, final HttpServletResponse resp) throws ServletException, IOException {
-        GitFacade gitFacade = GitFacade.getSingleton();
         if (gitFacade == null) {
             throw new ServletException("No GitFacade object available!");
         }
@@ -60,23 +96,35 @@ public class GitServlet extends UploadServlet {
         Function<File, Object> callback = new Function<File, Object>() {
             @Override
             public Object apply(File file) {
-                String type = getServletContext().getMimeType(file.getAbsolutePath());
-                if (type == null) {
-                    type = "application/octet-stream";
-                }
-                resp.reset();
-                resp.setBufferSize(DEFAULT_BUFFER_SIZE);
-                resp.setContentType(type);
-                if (file.isFile() && file.exists()) {
-                    try {
+                try {
+                    String name = file.getName();
+                    if (!file.exists() && name.endsWith(".zip")) {
+                        String folderName = name.substring(0, name.length() - 4);
+                        File dir = new File(file.getParentFile(), folderName);
+                        if (dir.exists()) {
+                            file = dir;
+                        }
+                    }
+                    if (file.isDirectory() && file.exists()) {
+                        // lets create a temporary zip for a directory
+                        file = createZip(file);
+                    }
+                    String type = getServletContext().getMimeType(file.getAbsolutePath());
+                    if (type == null) {
+                        type = "application/octet-stream";
+                    }
+                    resp.reset();
+                    resp.setBufferSize(DEFAULT_BUFFER_SIZE);
+                    resp.setContentType(type);
+                    if (file.isFile() && file.exists()) {
                         byte[] bytes = Files.readBytes(file);
                         int length = bytes.length;
                         LOG.debug("Serving file: " + file.getAbsolutePath() + " of type " + type + " length: " + length);
                         resp.setContentLength(length);
                         resp.getOutputStream().write(bytes);
-                    } catch (IOException e) {
-                        throw new RuntimeException("Failed to read file " + file + ". " + e, e);
                     }
+                } catch (IOException e) {
+                    throw new RuntimeException("Failed to read file " + file + ". " + e, e);
                 }
                 return null;
             }
@@ -88,13 +136,19 @@ public class GitServlet extends UploadServlet {
         }
     }
 
+    protected File createZip(File file) throws IOException {
+        File answer = File.createTempFile(file.getName(), "zip");
+        Zips.createZipFile(LOG, file, answer);
+        return answer;
+    }
+
 
     @Override
     protected void doPost(final HttpServletRequest req, final HttpServletResponse resp) throws ServletException, IOException {
-        GitFacade gitFacade = GitFacade.getSingleton();
         if (gitFacade == null) {
             throw new ServletException("No GitFacade object available!");
         }
+
         Params params = parsePararams(req, resp);
         if (params == null) {
             return;
@@ -106,18 +160,25 @@ public class GitServlet extends UploadServlet {
             @Override
             public Object apply(WriteContext context) throws IOException, GitAPIException {
                 File file = context.getFile();
+                String unpackZipFlag = req.getParameter("unpackZip");
+                boolean unzip = true;
+                if (Strings.isNotBlank(unpackZipFlag)) {
+                    String lowerFlag = unpackZipFlag.toLowerCase();
+                    if (lowerFlag.startsWith("f") || lowerFlag.equals("0")) {
+                        unzip = false;
+                    }
+                }
                 List<File> uploadedFiles = null;
                 try {
-                    uploadedFiles = uploadFiles(req, resp, file);
+                    if (isFileUploadFilterConfigured() && !(file.length() <= GlobalFileUploadFilter.getMaxFileSizeAllowed(gitFileUploadFilters))) {
+                        throw new FileUploadBase.FileUploadIOException(
+                            new FileUploadException("File exceeds its maximum permitted size of bytes."));
+                    }
+                    uploadedFiles = uploadFiles(req, resp, file, gitFileUploadFilters);
                 } catch (ServletException e) {
                     throw new IOException(e);
                 }
-                if (uploadedFiles != null) {
-                    for (File uploadedFile : uploadedFiles) {
-                        LOG.info("Adding to folder: " + file + " file: " + uploadedFile + " to git");
-                        context.addFile(uploadedFile);
-                    }
-                }
+                GitHelper.doUploadFiles(context, file, unzip, uploadedFiles);
                 return null;
             }
         };
@@ -161,6 +222,26 @@ public class GitServlet extends UploadServlet {
         resp.sendError(HttpServletResponse.SC_NOT_FOUND);
     }
 
+    @Override
+    public Object addingService(ServiceReference serviceReference) {
+        LOG.debug("Using new git file manager");
+
+        gitFacade = (GitFileManager) bundleContext.getService(serviceReference);
+        return gitFacade;
+    }
+
+    @Override
+    public void modifiedService(ServiceReference serviceReference, Object o) {
+
+    }
+
+    @Override
+    public void removedService(ServiceReference serviceReference, Object o) {
+        LOG.debug("Unsetting git file manager");
+        gitFacade = null;
+        bundleContext.ungetService(serviceReference);
+    }
+
     protected static class Params {
         private final String branch;
         private final String path;
@@ -177,5 +258,25 @@ public class GitServlet extends UploadServlet {
         public String getPath() {
             return path;
         }
+    }
+
+    private boolean isFileUploadFilterConfigured() {
+        boolean configured = false;
+        String config = System.getProperty(GIT_FILE_UPLOAD_PROPNAME);
+        try {
+            if (config != null) {
+                configured = true;
+                gitFileUploadFilters = GlobalFileUploadFilter.constructFilters(config, new ArrayList<>());
+            } else {
+                configured = false;
+                if (gitFileUploadFilters == null || gitFileUploadFilters.isEmpty()) {
+                    gitFileUploadFilters = new ArrayList<>();
+                }
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Error configuring filter {}", config);
+        }
+
+        return configured;
     }
 }

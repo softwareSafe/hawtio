@@ -1,17 +1,37 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<features name='hawtio-${project.version}'>
+<features xmlns="http://karaf.apache.org/xmlns/features/v1.0.0" name="hawtio-${project.version}">
 
   <feature name="hawtio-core" version="${project.version}" resolver="(obr)">
     <details>Installs the core hawtio war file with minimal extensions</details>
     <feature>war</feature>
     <bundle>mvn:io.hawt/hawtio-json-schema-mbean/${project.version}</bundle>
-    <bundle>mvn:io.hawt/hawtio-osgi-jmx/${project.version}</bundle>
     <bundle>mvn:io.hawt/hawtio-web/${project.version}/war</bundle>
+
+    <config name="jmx.acl.hawtio.plugin">
+      * = *
+    </config>
+
+  </feature>
+
+  <feature name="hawtio-rbac" version="${project.version}" resolver="(obr)">
+    <details>Installs the hawtio RBAC enabler bundle(s)</details>
+    <bundle>mvn:io.hawt/hawtio-osgi-jmx/${project.version}</bundle>
+  </feature>
+
+  <feature name="hawtio-log" version="${project.version}" resolver="(obr)">
+    <details>Installs the hawtio logging</details>
+    <bundle>mvn:io.hawt/hawtio-insight-log/${project.version}</bundle>
+    <bundle>mvn:io.hawt/hawtio-insight-log-osgi/${project.version}</bundle>
+    <bundle dependency="true">mvn:com.fasterxml.jackson.core/jackson-core/${jackson-version}</bundle>
+    <bundle dependency="true">mvn:com.fasterxml.jackson.core/jackson-annotations/${jackson-version}</bundle>
+    <bundle dependency="true">mvn:com.fasterxml.jackson.core/jackson-databind/${jackson-version}</bundle>
   </feature>
 
   <feature name="hawtio" version="${project.version}" resolver="(obr)">
-    <details>Installs the main hawtio war file, an MBean helper for OSGi and an MBean helper to get JSON Schema out of Java objects</details>
+    <details>Installs the main hawtio web console</details>
     <feature>hawtio-core</feature>
+    <feature>hawtio-rbac</feature>
+    <feature>hawtio-log</feature>
     <feature>hawtio-karaf-terminal</feature>
     <feature>hawtio-maven-indexer</feature>
   </feature>
@@ -19,11 +39,12 @@
   <feature name="hawtio-offline" version="${project.version}" resolver="(obr)">
     <details>Installs hawtio in offline mode (without Maven service which requires internet connection)</details>
     <feature>hawtio-core</feature>
+    <feature>hawtio-log</feature>
     <feature>hawtio-karaf-terminal</feature>
   </feature>
 
   <feature name="hawtio-maven-indexer" version="${project.version}" resolver="(obr)">
-    <details>Installs the hawtio Maven indexer service as a separate bundle</details>
+    <details>Installs the hawtio Maven indexer service as a separate bundle (requires internet connection)</details>
     <bundle>mvn:io.hawt/hawtio-maven-indexer/${project.version}</bundle>
   </feature>
 
@@ -40,7 +61,7 @@
   <feature name="hawtio-git" version="${project.version}" resolver="(obr)">
     <details>Installs the hawtio git service as a separate bundle</details>
 
-    <config>
+    <config name="hawtio-git">
       hawtio.config.dir=./git
       hawtio.config.repo=https://github.com/hawtio/hawtio-config.git
       hawtio.config.pullOnStartup=true
@@ -53,7 +74,6 @@
   <feature name="hawtio-dev-mode" version="${project.version}" resolver="(obr)">
     <details>Adds the hawtio plugin registry and configures the /hawtio-dev context to be served out from the hawtio-web target directory allowing easy development of hawtio while it's running in a real osgi container.  Install jolokia if it's not installed.  Also add org.jolokia.agentContext=/hawtio/jolokia to etc/system.properties so jolokia is installed at the right context</details>
 
-
     <config name="hawtiodev-hawtioweb">
       context=/hawtio-dev/*
       content=${project.basedir}/../hawtio-web/target/hawtio-web-${project.version}
@@ -61,7 +81,6 @@
 
     <feature>war</feature>
     <bundle>mvn:io.hawt/hawtio-osgi-devmode/${project.version}</bundle>
-
   </feature>
 
   <feature name="hawtio-simple-example" version="${project.version}" resolver="(obr)">
@@ -76,7 +95,7 @@
     <bundle>mvn:io.hawt/irc-client-plugin/${project.version}/war</bundle>
   </feature>
 
-  <feature name="hawtio-social-example">
+  <feature name="hawtio-social-example" version="${project.version}" resolver="(obr)">
     <details>hawtio social twitter plugin example</details>
     <feature>war</feature>
     <bundle>mvn:io.hawt/social-plugin/${project.version}/war</bundle>
@@ -84,8 +103,12 @@
 
   <feature name="hawtio-karaf-terminal" version="${project.version}" resolver="(obr)">
     <details>A terminal plugin for hawtio when installed in Karaf</details>
-    <bundle dependency="true">mvn:jline/jline/${jline.version}</bundle>
+    <bundle dependency="true">mvn:org.jline/jline/${jline.version}</bundle>
     <bundle>mvn:io.hawt/hawtio-karaf-terminal/${project.version}/war</bundle>
+
+    <config name="jmx.acl.hawtio.plugin">
+      * = *
+    </config>
   </feature>
 
   <feature name="hawtio-redhat-fuse-branding" version="${project.version}" resolver="(obr)">

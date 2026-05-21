@@ -8,22 +8,22 @@ import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.io.PrintStream;
 import java.util.zip.GZIPOutputStream;
+
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
-import io.hawt.system.Helpers;
-import io.hawt.web.LoginTokenServlet;
-import org.apache.felix.service.command.CommandProcessor;
-import org.apache.felix.service.command.CommandSession;
-import org.apache.felix.service.threadio.ThreadIO;
+import org.apache.karaf.shell.api.console.Session;
 import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleContext;
 import org.osgi.framework.FrameworkUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import io.hawt.system.Helpers;
+import io.hawt.web.LoginTokenServlet;
 
 /**
  *
@@ -31,25 +31,16 @@ import org.slf4j.LoggerFactory;
 public class TerminalServlet extends HttpServlet {
 
     public static final int TERM_WIDTH = 120;
-    public static final int TERM_HEIGHT = 400;
+    public static final int TERM_HEIGHT = 39;
     private final static Logger LOG = LoggerFactory.getLogger(TerminalServlet.class);
 
-    private static String KARAF2_FACTORY = "io.hawt.web.plugin.karaf.terminal.karaf2.Karaf2ConsoleFactory";
-    private static String KARAF3_FACTORY = "io.hawt.web.plugin.karaf.terminal.karaf3.Karaf3ConsoleFactory";
+    private static String KARAF4_FACTORY = "io.hawt.web.plugin.karaf.terminal.karaf4.Karaf4ConsoleFactory";
     private volatile KarafConsoleFactory factory;
 
     /**
      * Pseudo class version ID to keep the IDE quite.
      */
     private static final long serialVersionUID = 1L;
-
-    public CommandProcessor getCommandProcessor() {
-        return CommandProcessorHolder.getCommandProcessor();
-    }
-
-    public ThreadIO getThreadIO() {
-        return ThreadIOHolder.getThreadIO();
-    }
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
@@ -78,7 +69,7 @@ public class TerminalServlet extends HttpServlet {
             // ignore as we create a new session
         }
         if (st == null || st.isClosed()) {
-            st = new SessionTerminal(getCommandProcessor(), getThreadIO());
+            st = new SessionTerminal();
             // ensure to create a session as it was closed
             session = request.getSession(true);
             session.setAttribute(LoginTokenServlet.LOGIN_TOKEN, token);
@@ -114,37 +105,24 @@ public class TerminalServlet extends HttpServlet {
         return bundleContext;
     }
 
-    Object createConsole(CommandProcessor commandProcessor,
-                         PipedInputStream in,
+    Object createSession(PipedInputStream in,
                          PrintStream pipedOut,
-                         ThreadIO threadIO,
                          BundleContext bundleContext) throws Exception {
 
         Object answer = null;
 
-        // first time we need to see if its karaf 2 or 3
+        // first time we need to see if its karaf 4 or something else
         if (factory == null) {
             try {
                 // need to load class dynamic so we dont have compile time imports
-                factory = (KarafConsoleFactory) bundleContext.getBundle().loadClass(KARAF2_FACTORY).newInstance();
-                answer = factory.createConsole(commandProcessor, in, pipedOut, threadIO, bundleContext);
+                factory = (KarafConsoleFactory) bundleContext.getBundle().loadClass(KARAF4_FACTORY).newInstance();
+                answer = factory.createConsole(in, pipedOut, bundleContext);
             } catch (Throwable e) {
                 // ignore
-                LOG.debug("Cannot create console using Karaf2 due " + e.getMessage());
-            }
-
-            if (answer == null) {
-                try {
-                    // need to load class dynamic so we dont have compile time imports
-                    factory = (KarafConsoleFactory) bundleContext.getBundle().loadClass(KARAF3_FACTORY).newInstance();
-                    answer = factory.createConsole(commandProcessor, in, pipedOut, threadIO, bundleContext);
-                } catch (Throwable e) {
-                    // ignore
-                    LOG.debug("Cannot create console using Karaf3 due " + e.getMessage());
-                }
+                LOG.debug("Cannot create console using Karaf4 due " + e.getMessage());
             }
         } else {
-            answer = factory.createConsole(commandProcessor, in, pipedOut, threadIO, bundleContext);
+            answer = factory.createConsole(in, pipedOut, bundleContext);
         }
 
         if (answer == null) {
@@ -157,27 +135,25 @@ public class TerminalServlet extends HttpServlet {
     public class SessionTerminal implements Runnable {
 
         private Terminal terminal;
-        private Object console;
+        private Session session;
         private PipedOutputStream in;
         private PipedInputStream out;
         private boolean closed;
 
-        public SessionTerminal(CommandProcessor commandProcessor, ThreadIO threadIO) throws IOException {
+        public SessionTerminal() throws IOException {
             try {
                 this.terminal = new Terminal(TERM_WIDTH, TERM_HEIGHT);
-                terminal.write("\u001b\u005B20\u0068"); // set newline mode on
 
                 in = new PipedOutputStream();
                 out = new PipedInputStream();
                 PrintStream pipedOut = new PrintStream(new PipedOutputStream(out), true);
 
-                console = createConsole(commandProcessor, new PipedInputStream(in), pipedOut, threadIO, getBundleContext());
-                CommandSession session = factory.getSession(console);
+                session = (Session) createSession(new PipedInputStream(in), pipedOut, getBundleContext());
                 session.put("APPLICATION", System.getProperty("karaf.name", "root"));
                 // TODO: user should likely be the logged in user, eg we can grab that from the user servlet
                 session.put("USER", "karaf");
                 session.put("COLUMNS", Integer.toString(TERM_WIDTH));
-                session.put("LINES", Integer.toString(/*TERM_HEIGHT*/39));
+                session.put("LINES", Integer.toString(TERM_HEIGHT));
             } catch (IOException e) {
                 LOG.info("Exception attaching to console", e);
                 throw e;
@@ -185,7 +161,7 @@ public class TerminalServlet extends HttpServlet {
                 LOG.info("Exception attaching to console", e);
                 throw (IOException) new IOException().initCause(e);
             }
-            new Thread((Runnable) console).start();
+            new Thread((Runnable) session).start();
             new Thread(this).start();
         }
 
@@ -194,7 +170,7 @@ public class TerminalServlet extends HttpServlet {
         }
 
         public void close() {
-            factory.close(console, true);
+            factory.close(session, true);
         }
 
         public String handle(String str, boolean forceDump) throws IOException {

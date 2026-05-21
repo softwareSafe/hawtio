@@ -61,7 +61,7 @@ module Karaf {
     if (featuresMBean) {
       Core.register(jolokia, $scope, {
         type: 'read', mbean: featuresMBean
-      }, onSuccess(render));
+      }, onSuccess(render, {silent:true, error: false}));
     }
 
     $scope.inSelectedRepository = (feature) => {
@@ -229,7 +229,7 @@ module Karaf {
       if (Core.isBlank($scope.filter)) {
         return true;
       }
-      if (feature.Id.has($scope.filter)) {
+      if (Core.matchFilterIgnoreCase(feature.Id, $scope.filter)) {
         return true;
       }
       return false;

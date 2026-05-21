@@ -28,10 +28,13 @@ public class Options {
     private String warLocation;
     private String war;
     private String contextPath = "/hawtio";
+    private String plugins = "plugins";
+    private String host = "0.0.0.0";
     private Integer port = 8080;
     private String extraClassPath;
     private boolean help;
     private boolean jointServerThread;
+    private boolean openUrl = true;
 
     private abstract class Option {
         private String abbreviation;
@@ -113,9 +116,15 @@ public class Options {
             }
         });
 
-        addOption(new ParameterOption("l", "warLocation", "Director to search for .war files") {
+        addOption(new ParameterOption("l", "warLocation", "Directory to search for .war files") {
             protected void doProcess(String arg, String parameter, LinkedList<String> remainingArgs) {
                 warLocation = parameter;
+            }
+        });
+
+        addOption(new ParameterOption("pd", "pluginsDir", "Directory to search for .war files to install as 3rd party plugins") {
+            protected void doProcess(String arg, String parameter, LinkedList<String> remainingArgs) {
+                plugins = parameter;
             }
         });
 
@@ -127,6 +136,12 @@ public class Options {
                 } else {
                     contextPath = parameter;
                 }
+            }
+        });
+
+        addOption(new ParameterOption("hst", "host", "Hostname to listen to") {
+            protected void doProcess(String arg, String parameter, LinkedList<String> remainingArgs) {
+                host = parameter;
             }
         });
 
@@ -143,6 +158,12 @@ public class Options {
         addOption(new ParameterOption("ecp", "extraClassPath", "Extra classpath") {
             protected void doProcess(String arg, String parameter, LinkedList<String> remainingArgs) {
                 extraClassPath = parameter;
+            }
+        });
+
+        addOption(new ParameterOption("ou", "openUrl", "Open the web console automatic in the web browser") {
+            protected void doProcess(String arg, String parameter, LinkedList<String> remainingArgs) {
+                openUrl = Boolean.valueOf(parameter);
             }
         });
 
@@ -174,12 +195,19 @@ public class Options {
         if (contextPath != null) {
             sb.append("\n\tcontextPath=").append(contextPath);
         }
+        if (host != null) {
+            sb.append("\n\thost=").append(host);
+        }
         if (port != null) {
             sb.append("\n\tport=").append(port);
         }
         if (extraClassPath != null) {
             sb.append("\n\textraClassPath=").append(extraClassPath);
         }
+        if (plugins != null) {
+            sb.append("\n\tplugins=").append(plugins);
+        }
+        sb.append("\n\topenUrl=").append(openUrl);
         sb.append("\n\tjointServerThread=").append(jointServerThread);
         sb.append("\n\thelp=").append(help);
         sb.append("]");
@@ -235,12 +263,26 @@ public class Options {
         this.contextPath = contextPath;
     }
 
+    public String getHost() {
+        return host;
+    }
+
+    public void setHost(String host) { this.host = host; }
+
     public Integer getPort() {
         return port;
     }
 
     public void setPort(Integer port) {
         this.port = port;
+    }
+
+    public String getPlugins() {
+        return plugins;
+    }
+
+    public void setPlugins(String plugins) {
+        this.plugins = plugins;
     }
 
     public String getExtraClassPath() {
@@ -259,7 +301,16 @@ public class Options {
         this.jointServerThread = jointServerThread;
     }
 
+    public boolean isOpenUrl() {
+        return openUrl;
+    }
+
+    public void setOpenUrl(boolean openUrl) {
+        this.openUrl = openUrl;
+    }
+
     public boolean isHelp() {
         return help;
     }
+
 }

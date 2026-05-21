@@ -50,10 +50,10 @@ module FabricRequirements {
     $scope.newTag = '';
 
     $scope.addTag = (tag:string) => {
-      if (!$scope.requirements.$tags.some((t) => { return t === tag; })) {
+      if (tag && !$scope.requirements.$tags.some((t) => { return t === tag; })) {
         $scope.requirements.$tags.push(tag);
         $scope.newTag = '';
-        $element.find('.input-mini').val('');
+        $element.find('#inputNewTag').val('');
       }
     };
 
@@ -63,6 +63,7 @@ module FabricRequirements {
         $timeout(() => {
           Object.merge($scope.requirements, $scope.requirementsFromServer, true);
         }, 20);
+        $scope.requirements.$dirty = false;
       }
     };
 

@@ -93,8 +93,9 @@ module Health {
 
 
       $scope.getHumanName = (name) => {
+        var answer = name;
+
         if (name.startsWith("org.apache.activemq")) {
-          var answer = name;
           var nameParts = name.split(',');
           nameParts.forEach((part) => {
             if (part.startsWith('brokerName')) {
@@ -106,14 +107,24 @@ module Health {
           });
           return answer;
         }
+
         if (name.startsWith("io.fabric8:service")) {
           return "Fabric8";
         }
 
-        return name;
+        // see if there is a desc attribute then use that as description
+        var nameParts = name.split(',');
+        nameParts.forEach((part) => {
+          if (part.startsWith('desc')) {
+            var parts = part.split('=');
+            if (parts[1]) {
+              answer = parts[1];
+            }
+          }
+        });
 
+        return answer;
       };
-
 
       $scope.getMBeans = () => {
         var healthMap:any = getHealthMBeans(workspace);
@@ -152,6 +163,19 @@ module Health {
         */
         var mbean = response.request['mbean'];
         var values = response.value;
+
+        // some services will only return responses for negative events.  In that case
+        // create an ok status, otherwise we get no diagram.
+        if (values !== null && values.length == 0) {
+          var name = $scope.getHumanName(mbean);
+          var domain = name;
+          if (mbean.startsWith("org.apache.activemq")) {
+            domain = Health.healthDomains["org.apache.activemq"];
+          }
+
+          var okStatus = createOKStatus({domain:domain, title:name});
+          values = [okStatus];
+        }
 
         var responseJson = angular.toJson(values);
 
@@ -196,7 +220,7 @@ module Health {
 
       $scope.filterValues = (value) => {
         var json = angular.toJson(value);
-        return json.has($scope.pageFilter);
+        return Core.matchFilterIgnoreCase(json, $scope.pageFilter);
       };
 
 
@@ -238,9 +262,11 @@ module Health {
 
       function createOKStatus(object) {
         return {
-          healthId: object.domain + ".status",
+          healthId: object.domain,
           level: "INFO",
-          message: object.title + " is OK"
+          message: object.title + " is OK",
+          instances: 1,
+          healthPercent: 1
         };
       }
     }]);

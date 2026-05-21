@@ -1,13 +1,32 @@
 /// <reference path="activemqPlugin.ts"/>
+/// <reference path="../../ui/js/CodeEditor.ts"/>
 module ActiveMQ {
-  export var BrowseQueueController = _module.controller("ActiveMQ.BrowseQueueController", ["$scope", "workspace", "jolokia", "localStorage", '$location', "activeMQMessage", "$timeout", ($scope, workspace:Workspace, jolokia, localStorage, location, activeMQMessage, $timeout) => {
+  export var BrowseQueueController = _module.controller("ActiveMQ.BrowseQueueController", ["$scope", "workspace", "jolokia", "localStorage", '$location', "activeMQMessage", "$timeout", "$routeParams", (
+      $scope,
+      workspace: Workspace,
+      jolokia: Jolokia.IJolokia,
+      localStorage: WindowLocalStorage,
+      location: ng.ILocationService,
+      activeMQMessage,
+      $timeout: ng.ITimeoutService,
+      $routeParams: ng.IRootScopeService) => {
+
+    var log:Logging.Logger = Logger.get("ActiveMQ");
+    var amqJmxDomain = localStorage['activemqJmxDomain'] || "org.apache.activemq";
+
+    // all the queue names from the tree
+    $scope.queueNames = [];
+    // selected queue name in move dialog
+    $scope.queueName = $routeParams["queueName"];
 
     $scope.searchText = '';
+    $scope.workspace = workspace;
 
     $scope.allMessages = [];
     $scope.messages = [];
     $scope.headers = {};
     $scope.mode = 'text';
+    $scope.showButtons = true;
 
     $scope.deleteDialog = false;
     $scope.moveDialog = false;
@@ -68,7 +87,8 @@ module ActiveMQ {
           displayName: 'Correlation ID',
           width: '10%'
         }
-      ]
+      ],
+      afterSelectionChange: afterSelectionChange
     };
 
     $scope.showMessageDetails = false;
@@ -78,10 +98,6 @@ module ActiveMQ {
       "DoubleProperties", "StringProperties"];
 
     $scope.$watch('workspace.selection', function () {
-      if (workspace.moveIfViewInvalid()) {
-        return;
-      }
-
       // lets defer execution as we may not have the selection just yet
       setTimeout(loadTable, 50);
     });
@@ -98,21 +114,24 @@ module ActiveMQ {
       }
     };
 
-    $scope.refresh = loadTable;
+    $scope.refresh = () => {
+      $scope.gridOptions.selectedItems.length = 0;
+      setTimeout(loadTable, 50);
+    }
 
     ActiveMQ.decorate($scope);
 
     $scope.moveMessages = () => {
         var selection = workspace.selection;
         var mbean = selection.objectName;
-        if (mbean && selection) {
+        if (mbean && selection && $scope.queueName) {
             var selectedItems = $scope.gridOptions.selectedItems;
-            $scope.message = "Moved " + Core.maybePlural(selectedItems.length, "message" + " to " + $scope.queueName);
+            $scope.message = "Moved " + Core.maybePlural(selectedItems.length, "message") + " to " + $scope.queueName;
             var operation = "moveMessageTo(java.lang.String, java.lang.String)";
             angular.forEach(selectedItems, (item, idx) => {
                 var id = item.JMSMessageID;
                 if (id) {
-                    var callback = (idx + 1 < selectedItems.length) ? intermediateResult : moveSuccess;
+                    var callback = (idx + 1 < selectedItems.length) ? intermediateResult : operationSuccess;
                     jolokia.execute(mbean, operation, id, $scope.queueName, onSuccess(callback));
                 }
             });
@@ -164,13 +183,16 @@ module ActiveMQ {
       }
     };
 
-    $scope.queueNames = (completionText) => {
-      var queuesFolder = getSelectionQueuesFolder(workspace);
-      return (queuesFolder) ? queuesFolder.children.map(n => n.title) : [];
-    };
-
-
     function populateTable(response) {
+      log.debug("populateTable");
+
+      // setup queue names
+      if ($scope.queueNames.length === 0) {
+        var queueNames = retrieveQueueNames(workspace, true);
+        var selectedQueue = workspace.selection.title;
+        $scope.queueNames = queueNames.filter((name) => { return name !== selectedQueue });
+      }
+
       var data = response.value;
       if (!angular.isArray(data)) {
         $scope.allMessages = [];
@@ -184,8 +206,8 @@ module ActiveMQ {
         message.headerHtml = createHeaderHtml(message);
         message.bodyText = createBodyText(message);
       });
-      Core.$apply($scope);
       filterMessages($scope.gridOptions.filterOptions.filterText);
+      Core.$apply($scope);
     }
 
     /*
@@ -307,7 +329,7 @@ module ActiveMQ {
     }
 
     function createHeaders(row) {
-      log.debug("headers: ", row);
+      // log.debug("headers: ", row);
       var answer = {};
       angular.forEach(row, (value, key) => {
         if (!ignoreColumns.any(key) && !flattenColumns.any(key)) {
@@ -318,7 +340,7 @@ module ActiveMQ {
     }
     
     function createProperties(row) {
-      log.debug("properties: ", row);
+      // log.debug("properties: ", row);
       var answer = {};
       angular.forEach(row, (value, key) => {
         if (!ignoreColumns.any(key) && flattenColumns.any(key)) {
@@ -333,24 +355,43 @@ module ActiveMQ {
     function loadTable() {
       var objName;
 
-      if(workspace.selection){
-        objName = workspace.selection.objectName;
-      } else{
-        // in case of refresh
-        var key = location.search()['nid'];
-        var node = workspace.keyToNodeMap[key];
-        objName = node.objectName;
-      }
-
-      if (objName) {
+      if ($scope.queueName) {
+        $scope.showButtons = false;
         $scope.dlq = false;
-        jolokia.getAttribute(objName, "DLQ", onSuccess(onDlq, {silent: true}));
+        var mbean = getBrokerMBean(workspace, jolokia, amqJmxDomain);
+        // browseQueue(java.lang.String) is not available until ActiveMQ 5.15.0
+        // https://issues.apache.org/jira/browse/AMQ-6435
         jolokia.request(
-          {type: 'exec', mbean: objName, operation: 'browse()'},
-          onSuccess(populateTable));
+            {type: 'exec', mbean: mbean, operation: 'browseQueue(java.lang.String)', arguments: [$scope.queueName]},
+            onSuccess(populateTable, {
+              error: (response) => {
+                // try again with the old ActiveMQ API
+                $scope.queueName = null;
+                $scope.showButtons = true;
+                Core.$apply($scope);
+                loadTable();
+              }
+            }));
+        $scope.queueName = null;
+      } else {
+        if (workspace.selection) {
+          objName = workspace.selection.objectName;
+        } else {
+          // in case of refresh
+          var key = location.search()['nid'];
+          var node = workspace.keyToNodeMap[key];
+          objName = node.objectName;
+        }
+
+        if (objName) {
+          $scope.dlq = false;
+          jolokia.getAttribute(objName, "DLQ", onSuccess(onDlq, {silent: true}));
+          jolokia.request(
+              {type: 'exec', mbean: objName, operation: 'browse()'},
+              onSuccess(populateTable));
+        }
       }
     }
-
 
     function onDlq(response) {
       $scope.dlq = response;
@@ -361,20 +402,14 @@ module ActiveMQ {
     }
 
     function operationSuccess() {
-      $scope.messageDialog = false;
-      $scope.gridOptions.selectedItems.splice(0);
+      deselectAll();
       Core.notification("success", $scope.message);
       setTimeout(loadTable, 50);
-    }
-
-    function moveSuccess() {
-        operationSuccess();
-        workspace.loadTree();
+      Core.$apply($scope);
     }
 
     function filterMessages(filter) {
       var searchConditions = buildSearchConditions(filter);
-
       evalFilter(searchConditions);
     }
 
@@ -465,6 +500,20 @@ module ActiveMQ {
         }
       }
       return searchConditions;
+    }
+
+    function afterSelectionChange(rowItem, checkAll) {
+      if (checkAll === void 0) {
+        // then row was clicked, not select-all checkbox
+        $scope.gridOptions['$gridScope'].allSelected = rowItem.config.selectedItems.length == $scope.messages.length;
+      } else {
+        $scope.gridOptions['$gridScope'].allSelected = checkAll;
+      }
+    }
+
+    function deselectAll() {
+      $scope.gridOptions.selectedItems.length = 0;
+      $scope.gridOptions['$gridScope'].allSelected = false;
     }
 
   }]);

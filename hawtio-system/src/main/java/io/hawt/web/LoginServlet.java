@@ -10,7 +10,6 @@ import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import javax.security.auth.Subject;
 import javax.servlet.ServletConfig;
 import javax.servlet.ServletException;
@@ -26,9 +25,6 @@ import org.jolokia.converter.json.JsonConvertOptions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- *
- */
 public class LoginServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
@@ -38,13 +34,13 @@ public class LoginServlet extends HttpServlet {
     protected Converters converters = new Converters();
     protected JsonConvertOptions options = JsonConvertOptions.DEFAULT;
     protected ConfigManager config;
-    private Integer timeout;
+    private Integer timeout = DEFAULT_SESSION_TIMEOUT;
 
     @Override
     public void init(ServletConfig servletConfig) throws ServletException {
         config = (ConfigManager) servletConfig.getServletContext().getAttribute("ConfigManager");
         if (config != null) {
-            String s = config.get("sessionTimeout", null);
+            String s = config.get("sessionTimeout", "" + DEFAULT_SESSION_TIMEOUT);
             if (s != null) {
                 try {
                     timeout = Integer.parseInt(s);
@@ -82,25 +78,21 @@ public class LoginServlet extends HttpServlet {
             return;
         }
 
-        AccessControlContext acc = AccessController.getContext();
-        Subject subject = Subject.getSubject(acc);
+        Subject subject = null;
+        if (System.getProperty("jboss.server.name") != null) {
+            // In WildFly / JBoss EAP privileged action is skipped at AuthenticationFilter
+            subject = (Subject) req.getAttribute("subject");
+        } else {
+            AccessControlContext acc = AccessController.getContext();
+            subject = Subject.getSubject(acc);
+        }
 
         if (subject == null) {
             Helpers.doForbidden(resp);
             return;
         }
-        Set<Principal> principals = subject.getPrincipals();
 
-        String username = null;
-
-        if (principals != null) {
-            for (Principal principal : principals) {
-                if (principal.getClass().getSimpleName().equals("UserPrincipal")) {
-                    username = principal.getName();
-                    LOG.debug("Authorizing user {}", username);
-                }
-            }
-        }
+        String username = Helpers.getUsernameFromSubject(subject);
 
         session = req.getSession(true);
         session.setAttribute("subject", subject);

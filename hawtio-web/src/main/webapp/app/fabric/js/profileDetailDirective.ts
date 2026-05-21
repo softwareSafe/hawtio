@@ -215,6 +215,26 @@ module Fabric {
         $location.url(location);
       };
 
+      $scope.addNewDeployment = (title, type, current) => {
+        if (Core.isBlank($scope.newDeploymentThingName)) {
+          return;
+        }
+
+        $scope.newThingName = $scope.newDeploymentThingName;
+        $scope.addNewThing(title, type, current);
+        $scope.newDeploymentThingName = '';
+      };
+
+      $scope.addNewFeatureRepository = (title, type, current) => {
+        if (Core.isBlank($scope.newFeatureRepositoryName)) {
+          return;
+        }
+
+        $scope.newThingName = $scope.newFeatureRepositoryName;
+        $scope.addNewThing(title, type, current);
+        $scope.newFeatureRepositoryName = '';
+      };
+
       $scope.addNewThing = (title, type, current) => {
         if (Core.isBlank($scope.newThingName)) {
           return;
@@ -321,6 +341,21 @@ module Fabric {
           parts.pop();
           parts.push($scope.newProfileName);
           $scope.newProfileName = parts.join('-');
+        }
+
+        // abort if already present
+
+        var existingProfile = jolokia.request({
+          type: 'exec',
+          mbean: managerMBean,
+          operation: "getProfile(java.lang.String,java.lang.String)",
+          arguments: [$scope.versionId, $scope.newProfileName]
+        });
+
+        if(existingProfile.value){
+          Core.notification('error', 'Failed to create new profile ' + $scope.newProfileName + '. A profile with the same name already exists.');
+          Core.$apply($scope);
+          return;
         }
 
         Core.notification('info', 'Copying ' + $scope.profileId + ' to ' + $scope.newProfileName);

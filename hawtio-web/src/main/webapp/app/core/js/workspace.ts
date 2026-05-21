@@ -29,10 +29,10 @@ module Core {
     public operationCounter = 0;
     public selection:NodeSelection;
     public tree:Folder = new Folder('MBeans');
-    public treeResponse = <Core.JMXDomains> {};
     public mbeanTypesToDomain = {};
     public mbeanServicesToDomain = {};
     public attributeColumnDefs = {};
+    public onClickRowHandlers = {};
     public treePostProcessors = [];
     public topLevelTabs = <Array<NavMenuItem>>[];
     public subLevelTabs = [];
@@ -87,11 +87,23 @@ module Core {
       this.localStorage[key] = value;
     }
 
+    public jolokiaList(cb, flags):any {
+      if (this.jolokiaStatus.listMethod != LIST_WITH_RBAC) {
+        return this.jolokia.list(null, onSuccess(cb, flags));
+      } else {
+        flags.maxDepth = 9;
+        var res = this.jolokia.execute(this.jolokiaStatus.listMBean, "list()", onSuccess(cb, flags));
+        if (res) {
+          return this.unwindResponseWithRBACCache(res);
+        }
+      }
+    }
+
     public loadTree() {
       // Make an initial blocking call to ensure the JMX tree is populated while the
       // app is initializing...
-      var flags = {ignoreErrors: true, maxDepth: 7};
-      var data = this.jolokia.list(null, onSuccess(null, flags));
+      var flags = {ignoreErrors: true};
+      var data = this.jolokiaList(null, flags);
 
       if (data) {
         this.jolokiaStatus.xhr = null;
@@ -101,21 +113,33 @@ module Core {
       });
     }
 
-
     /**
      * Adds a post processor of the tree to swizzle the tree metadata after loading
      * such as correcting any typeName values or CSS styles by hand
      * @method addTreePostProcessor
      * @param {Function} processor
+     * @param {number} priority - lower number == higher priority. default: 0
+     * @param {string} name - name of the processor (to allow for removal)
      */
-    public addTreePostProcessor(processor:(tree:any) => void) {
-      this.treePostProcessors.push(processor);
+    public addTreePostProcessor(processor:(tree:any) => void, priority:number = 0, name:string = "unnamed") {
+      var postProcessor:any = {
+        processor: processor,
+        priority: priority,
+        name: name
+      };
+      this.treePostProcessors.push(postProcessor);
 
       var tree = this.tree;
       if (tree) {
         // the tree is loaded already so lets process it now :)
         processor(tree);
       }
+    }
+
+    public removeTreePostProcessors(name:string) {
+      this.treePostProcessors.remove((el) => {
+        return el.name == name;
+      });
     }
 
     public maybeMonitorPlugins() {
@@ -170,12 +194,33 @@ module Core {
         var workspace = this;
         function wrapInValue(response) {
           var wrapper = {
-            value: response
+            value: workspace.unwindResponseWithRBACCache(response)
           };
           workspace.populateTree(wrapper);
         }
-        this.jolokia.list(null, onSuccess(wrapInValue, {ignoreErrors: true, maxDepth: 2}));
+        this.jolokiaList(wrapInValue, {ignoreErrors: true, maxDepth: 8});
       }
+    }
+
+    /**
+     * Processes response from jolokia list - if it contains "domains" and "cache" properties
+     * @param res
+     */
+    public unwindResponseWithRBACCache(res) {
+      if (res['domains'] && res['cache']) {
+        // post process cached RBAC info
+        for (var domainName in res['domains']) {
+          var domainClass = escapeDots(domainName);
+          var domain = <Core.JMXDomain> res['domains'][domainName];
+          for (var mbeanName in domain) {
+            if (angular.isString(domain[mbeanName])) {
+              domain[mbeanName] = <Core.JMXMBean>res['cache']["" + domain[mbeanName]];
+            }
+          }
+        }
+        return res['domains'];
+      }
+      return res;
     }
 
     public folderGetOrElse(folder, value) {
@@ -190,83 +235,96 @@ module Core {
     }
 
     public populateTree(response) {
-      if (!Object.equal(this.treeResponse, response.value)) {
-        this.treeResponse = <Core.JMXDomains> response.value;
-        log.debug("JMX tree has been loaded, data: ", response.value);
+      log.debug("JMX tree has been loaded, data: ", response.value);
 
-        var rootId = 'root';
-        var separator = '-';
-        this.mbeanTypesToDomain = {};
-        this.mbeanServicesToDomain = {};
-        this.keyToNodeMap = {};
-        var tree = new Folder('MBeans');
-        tree.key = rootId;
-        var domains = <Core.JMXDomains> response.value;
-        for (var domainName in domains) {
-          var domainClass = escapeDots(domainName);
-          var domain = <Core.JMXDomain> domains[domainName];
-          for (var mbeanName in domain) {
-            var entries = {};
-            var folder = this.folderGetOrElse(tree, domainName);
-            //if (!folder) continue;
-            folder.domain = domainName;
-            if (!folder.key) {
-              folder.key = rootId + separator + domainName;
+      var rootId = 'root';
+      var separator = '-';
+      this.mbeanTypesToDomain = {};
+      this.mbeanServicesToDomain = {};
+      this.keyToNodeMap = {};
+      var tree = new Folder('MBeans');
+      tree.key = rootId;
+      var domains = <Core.JMXDomains> response.value;
+      for (var domainName in domains) {
+        var domainClass = escapeDots(domainName);
+        var domain = <Core.JMXDomain> domains[domainName];
+        // domain name is displayed in the tree, so let's escape it here
+        // Core.escapeHtml() and _.escape() cannot be used, as escaping '"' breaks Camel tree...
+        domainName = Jmx.escapeTagOnly(domainName);
+        for (var mbeanName in domain) {
+          log.debug("JMX tree mbean name: " + mbeanName);
+          var entries = {};
+          var folder = this.folderGetOrElse(tree, domainName);
+          //if (!folder) continue;
+          folder.domain = domainName;
+          if (!folder.key) {
+            folder.key = rootId + separator + domainName;
+          }
+          var folderNames = [domainName];
+          folder.folderNames = folderNames;
+          folderNames = folderNames.clone();
+          var items = mbeanName.split(',');
+          var paths = [];
+          var typeName = null;
+          var serviceName = null;
+          items.forEach(item => {
+            // do not use split('=') as it splits wrong when there is a space in the mbean name
+            // var kv = item.split('=');
+            var pos = item.indexOf('=');
+            var kv = [];
+            if (pos > 0) {
+              kv[0] = item.substr(0, pos);
+              kv[1] = item.substr(pos + 1);
+            } else {
+              kv[0] = item;
             }
-            var folderNames = [domainName];
-            folder.folderNames = folderNames;
-            folderNames = folderNames.clone();
-            var items = mbeanName.split(',');
-            var paths = [];
-            var typeName = null;
-            var serviceName = null;
-            items.forEach(item => {
-              var kv = item.split('=');
-              var key = kv[0];
-              var value = kv[1] || key;
-              entries[key] = value;
-              var moveToFront = false;
-              var lowerKey = key.toLowerCase();
-              if (lowerKey === "type") {
-                typeName = value;
-                // if the type name value already exists in the root node
-                // of the domain then lets move this property around too
-                if (folder.map[value]) {
-                  moveToFront = true;
-                }
+            var key = kv[0];
+            // mbean property value is displayed in the tree, so let's escape it here
+            // Core.escapeHtml() and _.escape() cannot be used, as escaping '"' breaks Camel tree...
+            var value = Jmx.escapeTagOnly(kv[1] || key);
+            entries[key] = value;
+            var moveToFront = false;
+            var lowerKey = key.toLowerCase();
+            if (lowerKey === "type") {
+              typeName = value;
+              // if the type name value already exists in the root node
+              // of the domain then lets move this property around too
+              if (folder.map[value]) {
+                moveToFront = true;
               }
-              if (lowerKey === "service") {
-                serviceName = value;
-              }
-              if (moveToFront) {
-                paths.splice(0, 0, value);
-              } else {
-                paths.push(value);
-              }
-            });
+            }
+            if (lowerKey === "service") {
+              serviceName = value;
+            }
+            if (moveToFront) {
+              paths.splice(0, 0, value);
+            } else {
+              paths.push(value);
+            }
+          });
 
 
           var configureFolder = function(folder: Folder, name: string) {
-              folder.domain = domainName;
-              if (!folder.key) {
-                folder.key = rootId + separator + folderNames.join(separator);
-              }
-              this.keyToNodeMap[folder.key] = folder;
-              folder.folderNames = folderNames.clone();
-              //var classes = escapeDots(folder.key);
-              var classes = "";
-              var entries = folder.entries;
-              var entryKeys = Object.keys(entries).filter((n) => n.toLowerCase().indexOf("type") >= 0);
-              if (entryKeys.length) {
-                angular.forEach(entryKeys, (entryKey) => {
-                  var entryValue = entries[entryKey];
-                  if (!folder.ancestorHasEntry(entryKey, entryValue)) {
-                    classes += " " + domainClass + separator + entryValue;
-                  }
-                });
-              } else {
-                var kindName = folderNames.last();
-                /*if (folder.parent && folder.parent.title === typeName) {
+            folder.domain = domainName;
+            if (!folder.key) {
+              folder.key = rootId + separator + folderNames.join(separator);
+            }
+            this.keyToNodeMap[folder.key] = folder;
+            folder.folderNames = folderNames.clone();
+            //var classes = escapeDots(folder.key);
+            var classes = "";
+            var entries = folder.entries;
+            var entryKeys = Object.keys(entries).filter((n) => n.toLowerCase().indexOf("type") >= 0);
+            if (entryKeys.length) {
+              angular.forEach(entryKeys, (entryKey) => {
+                var entryValue = entries[entryKey];
+                if (!folder.ancestorHasEntry(entryKey, entryValue)) {
+                  classes += " " + domainClass + separator + entryValue;
+                }
+              });
+            } else {
+              var kindName = folderNames.last();
+              /*if (folder.parent && folder.parent.title === typeName) {
                  kindName = typeName;
                  } else */
                 if (kindName === name) {
@@ -275,84 +333,86 @@ module Core {
                 if (kindName) {
                   classes += " " + domainClass + separator + kindName;
                 }
-              }
-              folder.addClass = escapeTreeCssStyles(classes);
-              return folder;
-            };
-
-            var lastPath = paths.pop();
-            var ws = this;
-            paths.forEach((value) => {
-              folder = ws.folderGetOrElse(folder, value);
-              if (folder) {
-                folderNames.push(value);
-                angular.bind(ws, configureFolder, folder, value)();
-              }
-            });
-            var key = rootId + separator + folderNames.join(separator) + separator + lastPath;
-            var objectName = domainName + ":" + mbeanName;
-
-            if (folder) {
-              folder = this.folderGetOrElse(folder, lastPath);
-              if (folder) {
-                // lets add the various data into the folder
-                folder.entries = entries;
-                folder.key = key;
-                angular.bind(this, configureFolder, folder, lastPath)();
-                folder.title = trimQuotes(lastPath);
-                folder.objectName = objectName;
-                folder.mbean = domain[mbeanName];
-                folder.typeName = typeName;
-
-                var addFolderByDomain = function(owner, typeName) {
-                    var map = owner[typeName];
-                    if (!map) {
-                      map = {};
-                      owner[typeName] = map;
-                    }
-                    var value = map[domainName];
-                    if (!value) {
-                      map[domainName] = folder;
-                    } else {
-                      var array = null;
-                      if (angular.isArray(value)) {
-                        array = value;
-                      } else {
-                        array = [value];
-                        map[domainName] = array;
-                      }
-                      array.push(folder);
-                    }
-                  };
-
-                if (serviceName) {
-                  angular.bind(this, addFolderByDomain, this.mbeanServicesToDomain, serviceName)();
-                }
-                if (typeName) {
-                  angular.bind(this, addFolderByDomain, this.mbeanTypesToDomain, typeName)();
-                }
-              }
-            } else {
-              log.info("No folder found for lastPath: " + lastPath);
             }
+            folder.addClass = escapeTreeCssStyles(classes);
+            return folder;
+          };
+
+          var lastPath = paths.pop();
+          var ws = this;
+          paths.forEach((value) => {
+            folder = ws.folderGetOrElse(folder, value);
+            if (folder) {
+              folderNames.push(value);
+              angular.bind(ws, configureFolder, folder, value)();
+            }
+          });
+          var key = rootId + separator + folderNames.join(separator) + separator + lastPath;
+          var objectName = domainName + ":" + mbeanName;
+
+          if (folder) {
+            folder = this.folderGetOrElse(folder, lastPath);
+            if (folder) {
+              // lets add the various data into the folder
+              folder.entries = entries;
+              folder.key = key;
+              angular.bind(this, configureFolder, folder, lastPath)();
+              folder.title = trimQuotes(lastPath);
+              folder.objectName = objectName;
+              folder.mbean = domain[mbeanName];
+              folder.typeName = typeName;
+
+              var addFolderByDomain = function(owner, typeName) {
+                var map = owner[typeName];
+                if (!map) {
+                  map = {};
+                  owner[typeName] = map;
+                }
+                var value = map[domainName];
+                if (!value) {
+                  map[domainName] = folder;
+                } else {
+                  var array = null;
+                  if (angular.isArray(value)) {
+                    array = value;
+                  } else {
+                    array = [value];
+                    map[domainName] = array;
+                  }
+                  array.push(folder);
+                }
+              };
+
+              if (serviceName) {
+                angular.bind(this, addFolderByDomain, this.mbeanServicesToDomain, serviceName)();
+              }
+              if (typeName) {
+                angular.bind(this, addFolderByDomain, this.mbeanTypesToDomain, typeName)();
+              }
+            }
+          } else {
+            log.info("No folder found for lastPath: " + lastPath);
           }
         }
 
-        tree.sortChildren(true);
+      }
 
-        // now lets mark the nodes with no children as lazy loading...
-        this.enableLazyLoading(tree);
-        this.tree = tree;
+      tree.sortChildren(true);
 
-        var processors = this.treePostProcessors;
-        angular.forEach(processors, (processor) => processor(tree));
+      // now lets mark the nodes with no children as lazy loading...
+      this.enableLazyLoading(tree);
+      this.tree = tree;
 
-        this.maybeMonitorPlugins();
+      var processors = this.treePostProcessors.clone();
+      processors.sort(function(e1, e2) { return e1.priority-e2.priority });
 
-        var rootScope = this.$rootScope;
-        if (rootScope) {
-          rootScope.$broadcast('jmxTreeUpdated');
-        }
+      angular.forEach(processors, (processor) => processor.processor(tree));
+
+      this.maybeMonitorPlugins();
+
+      var rootScope = this.$rootScope;
+      if (rootScope) {
+        rootScope.$broadcast('jmxTreeUpdated');
       }
     }
 
@@ -715,6 +775,25 @@ module Core {
       return true;
     }
 
+    public hasInvokeRightsForName(objectName:string, ...methods:Array<string>) {
+      // allow invoke by default, same as in hasInvokeRight() below???
+      var canInvoke = true;
+      if (objectName) {
+        var mbean = Core.parseMBean(objectName);
+        if (mbean) {
+          var mbeanFolder = this.findMBeanWithProperties(mbean.domain, mbean.attributes);
+          if (mbeanFolder) {
+            return this.hasInvokeRights.apply(this, [mbeanFolder].concat(methods));
+          } else {
+            log.debug("Failed to find mbean folder with name " + objectName);
+          }
+        } else {
+          log.debug("Failed to parse mbean name " + objectName);
+        }
+      }
+      return canInvoke;
+    }
+
     public hasInvokeRights(selection:Core.NodeSelection, ...methods:Array<string>) {
       var canInvoke = true;
       if (selection) {
@@ -742,15 +821,31 @@ module Core {
                   log.debug("Could not find method:", method, " to check permissions, skipping");
                   return;
                 }
-                if (angular.isDefined(op.canInvoke)) {
-                  canInvoke = op.canInvoke;
-                }
+                canInvoke = this.resolveCanInvoke(op);
               });
             }
           }
         }
       } 
       return canInvoke;
+    }
+
+    private resolveCanInvoke(op) {
+      // for single method
+      if (!angular.isArray(op)) {
+        if (angular.isDefined(op.canInvoke)) {
+          return op.canInvoke;
+        } else {
+          return true;
+        }
+      }
+
+      // for overloaded methods
+      // returns true only if all overloaded methods can be invoked (i.e. canInvoke=true)
+      var cantInvoke = (<Array<any>> op).find((o) =>
+        angular.isDefined(o.canInvoke) && !o.canInvoke
+      );
+      return !angular.isDefined(cantInvoke);
     }
 
     public treeContainsDomainAndProperties(domainName, properties = null) {
@@ -892,23 +987,35 @@ module Core {
       return this.hasDomainAndProperties('io.fabric8');
     }
 
-    isCamelContext() {
-      return this.hasDomainAndProperties('org.apache.camel', {type: 'context'});
+    isCamelContext(camelJmxDomain) {
+      return this.hasDomainAndProperties(camelJmxDomain, {type: 'context'});
     }
-    isCamelFolder() {
-      return this.hasDomainAndProperties('org.apache.camel');
+    isCamelFolder(camelJmxDomain) {
+      return this.hasDomainAndProperties(camelJmxDomain);
     }
-    isEndpointsFolder() {
-      return this.selectionHasDomainAndLastFolderName('org.apache.camel', 'endpoints');
+    isComponentsFolder(camelJmxDomain) {
+      return this.selectionHasDomainAndLastFolderName(camelJmxDomain, 'components');
     }
-    isEndpoint() {
-      return this.hasDomainAndProperties('org.apache.camel', {type: 'endpoints'});
+    isComponent(camelJmxDomain) {
+      return this.hasDomainAndProperties(camelJmxDomain, {type: 'components'});
     }
-    isRoutesFolder() {
-      return this.selectionHasDomainAndLastFolderName('org.apache.camel', 'routes')
+    isEndpointsFolder(camelJmxDomain) {
+      return this.selectionHasDomainAndLastFolderName(camelJmxDomain, 'endpoints');
     }
-    isRoute() {
-      return this.hasDomainAndProperties('org.apache.camel', {type: 'routes'});
+    isEndpoint(camelJmxDomain) {
+      return this.hasDomainAndProperties(camelJmxDomain, {type: 'endpoints'});
+    }
+    isDataFormatsFolder(camelJmxDomain) {
+      return this.selectionHasDomainAndLastFolderName(camelJmxDomain, 'dataformats');
+    }
+    isDataFormat(camelJmxDomain) {
+      return this.hasDomainAndProperties(camelJmxDomain, {type: 'dataformats'});
+    }
+    isRoutesFolder(camelJmxDomain) {
+      return this.selectionHasDomainAndLastFolderName(camelJmxDomain, 'routes')
+    }
+    isRoute(camelJmxDomain) {
+      return this.hasDomainAndProperties(camelJmxDomain, {type: 'routes'});
     }
 
     isOsgiFolder() {
