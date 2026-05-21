@@ -1300,6 +1300,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@patternfly/react-tokens@npm:^6.5.0":
+  version: 6.5.0
+  resolution: "@patternfly/react-tokens@npm:6.5.0"
+  checksum: 10/6fa1da18955080ce00613cd35ac4f12e6a4295c06c25be38839d0a9e315415ab5cf8fcdcbdb00a827b67459c2342571ae1d6016c275670591240768a3986a848
+  languageName: node
+  linkType: hard
+
 "@peculiar/asn1-cms@npm:^2.6.0, @peculiar/asn1-cms@npm:^2.6.1":
   version: 2.6.1
   resolution: "@peculiar/asn1-cms@npm:2.6.1"
@@ -4842,7 +4849,7 @@ __metadata:
     "@patternfly/react-icons": "npm:^6.4.0"
     "@patternfly/react-styles": "npm:^6.4.0"
     "@patternfly/react-table": "npm:^6.4.0"
-    "@patternfly/react-tokens": "npm:^6.4.0"
+    "@patternfly/react-tokens": "npm:^6.5.0"
     "@swc/core": "npm:^1.15.32"
     "@types/react": "npm:^18.3.23"
     "@types/react-dom": "npm:^18.3.7"
