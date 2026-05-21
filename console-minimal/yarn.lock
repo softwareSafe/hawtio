@@ -628,7 +628,7 @@ __metadata:
     "@patternfly/react-charts": "npm:^8.4.0"
     "@patternfly/react-code-editor": "npm:^6.4.0"
     "@patternfly/react-core": "npm:^6.4.0"
-    "@patternfly/react-icons": "npm:^6.4.0"
+    "@patternfly/react-icons": "npm:^6.5.0"
     "@patternfly/react-styles": "npm:^6.4.0"
     "@patternfly/react-table": "npm:^6.4.0"
     "@patternfly/react-tokens": "npm:^6.4.0"
@@ -1314,6 +1314,16 @@ __metadata:
     react: ^17 || ^18 || ^19
     react-dom: ^17 || ^18 || ^19
   checksum: 10/27cb110e70bf8b6eee3183dc1603229a5a93df0c41a0ca6b2464390ddbfb6ad902d487daada99b5b3879e5b0d27035b1f6d12b3214286808e02d9589f9d9e158
+  languageName: node
+  linkType: hard
+
+"@patternfly/react-icons@npm:^6.5.0":
+  version: 6.5.0
+  resolution: "@patternfly/react-icons@npm:6.5.0"
+  peerDependencies:
+    react: ^17 || ^18 || ^19
+    react-dom: ^17 || ^18 || ^19
+  checksum: 10/1d6d0ec6cea57074fa581fa3e07f4320b18026a1ae0db7085520f074e7ae0da31357c1782e001cfe5106e0709b075adbe21f44d172888614334251ac7a9f80a7
   languageName: node
   linkType: hard
 
