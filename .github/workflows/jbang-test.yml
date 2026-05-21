@@ -97,7 +97,7 @@ jobs:
           echo "Container log:"
           cat results/$REPORT_DIR/container.log
       - name: Archive test artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: 'test-${{ env.REPORT_DIR }}'
